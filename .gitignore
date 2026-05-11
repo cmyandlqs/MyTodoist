@@ -1,0 +1,15 @@
+# Root docs and local assets
+参考图片UI/
+第一版ui问题/
+
+# Node / frontend artifacts
+app/node_modules/
+app/dist/
+
+# Tauri / Rust artifacts
+app/src-tauri/target/
+app/src-tauri/gen/schemas/
+
+# Editor and OS
+.DS_Store
+Thumbs.db

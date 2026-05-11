@@ -1,0 +1,1248 @@
+import { useEffect, useMemo, useState } from "react";
+import { emit, listen } from "@tauri-apps/api/event";
+import { WebviewWindow, getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import {
+  Bell,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clock3,
+  Ellipsis,
+  FileText,
+  Filter,
+  MapPin,
+  Plus,
+  Repeat2,
+  Settings,
+  SquarePen,
+  Trash2,
+} from "lucide-react";
+import { AppData, AppView, ReminderLog, Schedule, Task, TaskPriority, TaskRepeatRule } from "./types";
+import {
+  addDays,
+  formatFullDate,
+  formatMonthLabel,
+  formatWeekRange,
+  monthGrid,
+  sameMonth,
+  todayKey,
+  weekDays,
+  weekdayLabel,
+} from "./lib/date";
+import {
+  carryOverBadge,
+  completedTasks,
+  createSchedule,
+  createTask,
+  dueReminderLogs,
+  monthSchedules,
+  normalizeAppData,
+  scheduleBlockHeight,
+  scheduleBlockTop,
+  todayTasks,
+  weekSchedules,
+} from "./lib/domain";
+import { createMockData } from "./lib/mock-data";
+import { loadAppData, saveAppData, showMainWindow, updateTrayState } from "./lib/storage";
+
+type TaskFilter = "all" | "high" | "daily";
+
+type ScheduleDraft = Partial<Schedule> & {
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+};
+
+function taskPriorityColor(priority: TaskPriority) {
+  if (priority === "P1") return "var(--danger)";
+  if (priority === "P2") return "var(--primary)";
+  return "var(--muted)";
+}
+
+function scheduleColorClass(color: Schedule["color"]) {
+  return `schedule-card--${color}`;
+}
+
+async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
+  const label = `reminder-${log.id}`;
+  const existing = await WebviewWindow.getByLabel(label);
+  if (existing) {
+    await existing.setFocus();
+    return;
+  }
+
+  const params = new URLSearchParams({
+    popup: "1",
+    logId: log.id,
+    scheduleId: schedule.id,
+    title: schedule.title,
+    reminderLabel: log.label,
+    date: schedule.date,
+    startTime: schedule.startTime,
+    endTime: schedule.endTime,
+    location: schedule.location ?? "",
+    note: schedule.note ?? "",
+  });
+
+  new WebviewWindow(label, {
+    url: `index.html?${params.toString()}`,
+    title: "MyTodoist Reminder",
+    width: 560,
+    height: 420,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    closable: true,
+    decorations: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    x: 1280,
+    y: 680,
+  });
+}
+
+function App() {
+  const popupMode = new URLSearchParams(window.location.search).get("popup") === "1";
+  if (popupMode) {
+    return <ReminderPopupWindow />;
+  }
+
+  const [appData, setAppData] = useState<AppData | null>(null);
+  const [activeView, setActiveView] = useState<AppView>("today");
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
+  const [quickTaskTitle, setQuickTaskTitle] = useState("");
+  const [weekAnchor, setWeekAnchor] = useState(todayKey());
+  const [monthAnchor, setMonthAnchor] = useState(todayKey());
+  const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  const today = todayKey();
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    const boot = async () => {
+      const loaded = (await loadAppData()) ?? createMockData();
+      const normalized = normalizeAppData(loaded);
+      const autostartState = await isEnabled().catch(() => false);
+      normalized.settings.autostartEnabled = autostartState;
+      setAppData(normalized);
+      setWeekAnchor(todayKey());
+      setMonthAnchor(todayKey());
+      setHydrated(true);
+      await updateTrayState(normalized.reminderLogs.filter((log) => log.status === "pending").length);
+    };
+
+    boot();
+
+    listen<{ view: AppView }>("tray-open-view", (event) => {
+      setActiveView(event.payload.view);
+    }).then((dispose) => {
+      unlisten = dispose;
+    });
+
+    listen<{ logId: string; action: ReminderLog["status"]; scheduleId: string; date: string }>(
+      "reminder-action",
+      async (event) => {
+        setAppData((current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            reminderLogs: current.reminderLogs.map((log) =>
+              log.id === event.payload.logId ? { ...log, status: event.payload.action } : log,
+            ),
+          };
+        });
+
+        if (event.payload.action === "opened") {
+          setWeekAnchor(event.payload.date);
+          setSelectedScheduleId(event.payload.scheduleId);
+          setActiveView("week");
+          await showMainWindow("week").catch(() => undefined);
+        }
+      },
+    ).then(() => undefined);
+
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !appData) return;
+    const timer = window.setTimeout(() => {
+      void saveAppData(appData);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [appData, hydrated]);
+
+  const pendingReminders = useMemo(
+    () => appData?.reminderLogs.filter((log) => log.status === "pending") ?? [],
+    [appData],
+  );
+
+  useEffect(() => {
+    if (!appData) return;
+    void updateTrayState(pendingReminders.length);
+  }, [appData, pendingReminders.length]);
+
+  useEffect(() => {
+    if (!appData) return;
+
+    const runReminderTick = async () => {
+      const dueLogs = dueReminderLogs(appData, new Date());
+      if (!dueLogs.length) return;
+
+      let permission = await isPermissionGranted().catch(() => false);
+      if (!permission) {
+        permission = (await requestPermission().catch(() => "denied")) === "granted";
+      }
+
+      setAppData((current) => {
+        if (!current) return current;
+        const appended = [...current.reminderLogs, ...dueLogs];
+        return {
+          ...current,
+          reminderLogs: appended,
+        };
+      });
+
+      if (permission) {
+        for (const log of dueLogs) {
+          const schedule = appData.schedules.find((item) => item.id === log.scheduleId);
+          if (!schedule) continue;
+          void sendNotification({
+            title: "MyTodoist",
+            body: `${schedule.title} · ${log.label}`,
+          });
+          void openReminderPopup(schedule, log);
+        }
+      }
+    };
+
+    void runReminderTick();
+    const timer = window.setInterval(() => {
+      void runReminderTick();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [appData]);
+
+  const tasks = appData?.tasks ?? [];
+  const schedules = appData?.schedules ?? [];
+  const days = weekDays(weekAnchor);
+  const currentTodayTasks = useMemo(() => todayTasks(tasks, today, taskFilter), [tasks, today, taskFilter]);
+  const doneTasks = useMemo(() => completedTasks(tasks), [tasks]);
+  const currentWeekSchedules = useMemo(() => weekSchedules(schedules, days), [schedules, days]);
+  const currentMonthGrid = useMemo(() => monthGrid(monthAnchor), [monthAnchor]);
+  const currentMonthSchedules = useMemo(
+    () => monthSchedules(schedules, currentMonthGrid),
+    [schedules, currentMonthGrid],
+  );
+
+  const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? currentTodayTasks[0] ?? null;
+  const selectedSchedule =
+    schedules.find((schedule) => schedule.id === selectedScheduleId) ??
+    (scheduleDraft ? null : currentWeekSchedules[0] ?? null);
+
+  useEffect(() => {
+    if (!selectedTaskId && currentTodayTasks[0]) {
+      setSelectedTaskId(currentTodayTasks[0].id);
+    }
+  }, [currentTodayTasks, selectedTaskId]);
+
+  function patchAppData(mutator: (current: AppData) => AppData) {
+    setAppData((current) => (current ? mutator(current) : current));
+  }
+
+  function addQuickTask() {
+    const title = quickTaskTitle.trim();
+    if (!title) return;
+    const task = createTask({
+      title,
+      date: today,
+    });
+    patchAppData((current) => ({
+      ...current,
+      tasks: [task, ...current.tasks],
+    }));
+    setQuickTaskTitle("");
+    setSelectedTaskId(task.id);
+  }
+
+  function toggleTask(taskId: string) {
+    patchAppData((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) => {
+        if (task.id !== taskId) return task;
+        const done = task.status !== "done";
+        return {
+          ...task,
+          status: done ? "done" : "todo",
+          completedAt: done ? new Date().toISOString() : undefined,
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+    }));
+  }
+
+  function updateTask(taskId: string, updates: Partial<Task>) {
+    patchAppData((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) =>
+        task.id === taskId
+          ? {
+              ...task,
+              ...updates,
+              updatedAt: new Date().toISOString(),
+            }
+          : task,
+      ),
+    }));
+  }
+
+  function deleteTask(taskId: string) {
+    patchAppData((current) => ({
+      ...current,
+      tasks: current.tasks.filter((task) => task.id !== taskId),
+    }));
+    setSelectedTaskId(null);
+  }
+
+  function pushTaskToTomorrow(taskId: string) {
+    patchAppData((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) =>
+        task.id === taskId
+          ? {
+              ...task,
+              displayDate: addDays(today, 1),
+              updatedAt: new Date().toISOString(),
+            }
+          : task,
+      ),
+    }));
+  }
+
+  function updateSchedule(scheduleId: string, updates: Partial<Schedule>) {
+    patchAppData((current) => ({
+      ...current,
+      schedules: current.schedules.map((schedule) =>
+        schedule.id === scheduleId
+          ? {
+              ...schedule,
+              ...updates,
+              updatedAt: new Date().toISOString(),
+            }
+          : schedule,
+      ),
+    }));
+  }
+
+  function deleteSchedule(scheduleId: string) {
+    patchAppData((current) => ({
+      ...current,
+      schedules: current.schedules.filter((schedule) => schedule.id !== scheduleId),
+      reminderLogs: current.reminderLogs.filter((log) => log.scheduleId !== scheduleId),
+    }));
+    setSelectedScheduleId(null);
+  }
+
+  function saveScheduleDraft() {
+    if (!scheduleDraft?.title.trim() || !scheduleDraft.date || !scheduleDraft.startTime || !scheduleDraft.endTime) return;
+
+    if (scheduleDraft.id) {
+      updateSchedule(scheduleDraft.id, scheduleDraft);
+      setSelectedScheduleId(scheduleDraft.id);
+    } else {
+      const schedule = createSchedule({
+        ...scheduleDraft,
+        reminderRules: scheduleDraft.reminderRules ?? appData?.settings.defaultReminderRules ?? [24, 6, 1],
+      });
+      patchAppData((current) => ({
+        ...current,
+        schedules: [...current.schedules, schedule],
+      }));
+      setSelectedScheduleId(schedule.id);
+    }
+    setScheduleDraft(null);
+  }
+
+  async function handleAutostartToggle(enabled: boolean) {
+    if (enabled) {
+      await enable();
+    } else {
+      await disable();
+    }
+    patchAppData((current) => ({
+      ...current,
+      settings: {
+        ...current.settings,
+        autostartEnabled: enabled,
+      },
+    }));
+  }
+
+  function dismissReminder(logId: string, status: ReminderLog["status"]) {
+    patchAppData((current) => ({
+      ...current,
+      reminderLogs: current.reminderLogs.map((log) => (log.id === logId ? { ...log, status } : log)),
+    }));
+  }
+
+  function selectReminder(log: ReminderLog) {
+    const schedule = schedules.find((item) => item.id === log.scheduleId);
+    if (!schedule) return;
+    setActiveView("week");
+    setWeekAnchor(schedule.date);
+    setSelectedScheduleId(schedule.id);
+    dismissReminder(log.id, "opened");
+  }
+
+  if (!appData) {
+    return <div className="loading-screen">正在加载 MyTodoist...</div>;
+  }
+
+  const completionCount = tasks.filter((task) => task.displayDate === today && task.status === "done").length;
+  const todayTaskCount = tasks.filter((task) => task.displayDate === today).length;
+  const completionRate = todayTaskCount ? Math.round((completionCount / todayTaskCount) * 100) : 0;
+
+  return (
+    <div className="app-shell">
+      <aside className="nav-sidebar">
+        <div className="brand-block">
+          <div className="brand-mark">◎</div>
+          <div className="brand-name">MyTodoist</div>
+        </div>
+
+        <nav className="primary-nav">
+          {[
+            { key: "today", label: "今天", icon: Calendar },
+            { key: "week", label: "周视图", icon: Calendar },
+            { key: "month", label: "月视图", icon: Calendar },
+            { key: "completed", label: "已完成", icon: CheckCircle2 },
+            { key: "settings", label: "设置", icon: Settings },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                className={`nav-item ${activeView === item.key ? "nav-item--active" : ""}`}
+                onClick={() => setActiveView(item.key as AppView)}
+              >
+                <Icon size={20} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="focus-card">
+          <div className="focus-card__meta">专注时间</div>
+          <div className="focus-card__time">25 分钟</div>
+        </div>
+      </aside>
+
+      <main className="main-shell">
+        {activeView === "today" && (
+          <>
+            <section className="today-view">
+              <header className="today-header">
+                <div>
+                  <h1>今天</h1>
+                  <div className="today-header__date">{formatFullDate(today)}</div>
+                  <div className="progress-meta">
+                    <span>已完成 {completionCount} / {todayTaskCount}</span>
+                    <span>今日完成率 {completionRate}%</span>
+                  </div>
+                  <div className="progress-bar">
+                    <span style={{ width: `${completionRate}%` }} />
+                  </div>
+                </div>
+                <div className="today-header__actions">
+                  <button className="icon-button">
+                    <Ellipsis size={18} />
+                  </button>
+                  <div className="filter-pill">
+                    <Filter size={16} />
+                    <span>视图选项</span>
+                  </div>
+                </div>
+              </header>
+
+              <div className="quick-add">
+                <Plus size={18} />
+                <input
+                  value={quickTaskTitle}
+                  onChange={(event) => setQuickTaskTitle(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") addQuickTask();
+                  }}
+                  placeholder="添加任务，按 Enter 快速创建"
+                />
+                <Calendar size={18} />
+              </div>
+
+              <div className="section-header">
+                <div className="section-title">
+                  <span>今天的任务</span>
+                  <span className="count-chip">{currentTodayTasks.length}</span>
+                </div>
+                <div className="task-filters">
+                  {[
+                    { key: "all", label: "全部" },
+                    { key: "high", label: "高优先级" },
+                    { key: "daily", label: "每日任务" },
+                  ].map((filter) => (
+                    <button
+                      key={filter.key}
+                      className={`task-filter ${taskFilter === filter.key ? "task-filter--active" : ""}`}
+                      onClick={() => setTaskFilter(filter.key as TaskFilter)}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="task-list">
+                {currentTodayTasks.map((task) => {
+                  const carryLabel = carryOverBadge(task, today);
+                  return (
+                    <button
+                      key={task.id}
+                      className={`task-row ${selectedTask?.id === task.id ? "task-row--selected" : ""} ${
+                        task.status === "done" ? "task-row--done" : ""
+                      }`}
+                      onClick={() => setSelectedTaskId(task.id)}
+                    >
+                      <span
+                        className={`task-toggle ${task.status === "done" ? "task-toggle--done" : ""}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleTask(task.id);
+                        }}
+                      >
+                        {task.status === "done" ? <Check size={15} /> : null}
+                      </span>
+                      <span className="task-main">
+                        <span className="task-title">{task.title}</span>
+                        <span className="task-tags">
+                          {task.repeatRule !== "none" && (
+                            <span className="task-tag task-tag--repeat">
+                              <Repeat2 size={12} />
+                              {task.repeatRule === "daily" ? "每日" : task.repeatRule === "weekday" ? "工作日" : "重复"}
+                            </span>
+                          )}
+                          {carryLabel && <span className="task-tag task-tag--carry">{carryLabel}</span>}
+                        </span>
+                      </span>
+                      <span className="task-meta">
+                        <span className="priority-dot" style={{ backgroundColor: taskPriorityColor(task.priority) }} />
+                        <span>{task.priority}</span>
+                        {task.time ? <span className="task-time">{task.time}</span> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+                <div className="list-footer">已显示全部任务</div>
+              </div>
+            </section>
+
+            <aside className="detail-panel">
+              {selectedTask ? (
+                <>
+                  <div className="detail-panel__title-row">
+                    <label className="detail-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={selectedTask.status === "done"}
+                        onChange={() => toggleTask(selectedTask.id)}
+                      />
+                      <span />
+                    </label>
+                    <input
+                      className="detail-title-input"
+                      value={selectedTask.title}
+                      onChange={(event) => updateTask(selectedTask.id, { title: event.currentTarget.value })}
+                    />
+                  </div>
+
+                  <div className={`priority-badge priority-badge--${selectedTask.priority.toLowerCase()}`}>{selectedTask.priority} 重要</div>
+
+                  <div className="detail-grid">
+                    <div className="detail-item">
+                      <span className="detail-label"><CheckCircle2 size={16} />状态</span>
+                      <span className="status-pill">{selectedTask.status === "done" ? "已完成" : "进行中"}</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label"><Clock3 size={16} />时间</span>
+                      <input
+                        value={selectedTask.time ?? ""}
+                        onChange={(event) => updateTask(selectedTask.id, { time: event.currentTarget.value || undefined })}
+                      />
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label"><Repeat2 size={16} />重复</span>
+                      <select
+                        value={selectedTask.repeatRule}
+                        onChange={(event) =>
+                          updateTask(selectedTask.id, {
+                            repeatRule: event.currentTarget.value as TaskRepeatRule,
+                            isDailyRefresh: event.currentTarget.value !== "none",
+                          })
+                        }
+                      >
+                        <option value="none">不重复</option>
+                        <option value="daily">每天</option>
+                        <option value="weekday">工作日</option>
+                        <option value="weekly">每周</option>
+                        <option value="monthly">每月</option>
+                      </select>
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label"><Bell size={16} />提醒</span>
+                      <span>提前 10 分钟</span>
+                    </div>
+                  </div>
+
+                  <div className="detail-note">
+                    <div className="detail-note__title"><FileText size={16} />备注</div>
+                    <textarea
+                      value={selectedTask.note ?? ""}
+                      onChange={(event) => updateTask(selectedTask.id, { note: event.currentTarget.value })}
+                      placeholder="为任务补充说明..."
+                    />
+                  </div>
+
+                  <div className="detail-actions">
+                    <button className="primary-action" onClick={() => toggleTask(selectedTask.id)}>
+                      <Check size={16} /> 完成
+                    </button>
+                    <button className="ghost-action" onClick={() => pushTaskToTomorrow(selectedTask.id)}>
+                      <Calendar size={16} /> 推迟到明天
+                    </button>
+                    <button className="ghost-action">
+                      <SquarePen size={16} /> 编辑
+                    </button>
+                    <button className="danger-action" onClick={() => deleteTask(selectedTask.id)}>
+                      <Trash2 size={16} /> 删除任务
+                    </button>
+                  </div>
+
+                  <div className="detail-footer">创建于 {selectedTask.createdAt.slice(0, 16).replace("T", " ")}</div>
+                </>
+              ) : (
+                <div className="empty-side">选择一个任务查看详情</div>
+              )}
+            </aside>
+          </>
+        )}
+
+        {activeView === "week" && (
+          <section className="week-view">
+            <aside className="planner-sidebar">
+              <div className="mini-calendar">
+                <div className="mini-calendar__header">
+                  <span>{formatMonthLabel(weekAnchor)}</span>
+                  <div className="mini-calendar__actions">
+                    <button className="icon-button" onClick={() => setMonthAnchor(addDays(monthAnchor, -30))}>
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button className="icon-button" onClick={() => setMonthAnchor(addDays(monthAnchor, 30))}>
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+                <div className="mini-calendar__weekdays">
+                  {["日", "一", "二", "三", "四", "五", "六"].map((label) => (
+                    <span key={label}>{label}</span>
+                  ))}
+                </div>
+                <div className="mini-calendar__grid">
+                  {monthGrid(weekAnchor).map((dateKey) => (
+                    <button
+                      key={dateKey}
+                      className={`mini-calendar__cell ${sameMonth(dateKey, weekAnchor) ? "" : "is-muted"} ${
+                        dateKey === today ? "is-today" : ""
+                      }`}
+                      onClick={() => {
+                        setWeekAnchor(dateKey);
+                        setMonthAnchor(dateKey);
+                      }}
+                    >
+                      {new Date(dateKey).getDate()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="quick-card">
+                <div className="quick-card__title">
+                  <span>快速创建</span>
+                  <Plus size={16} />
+                </div>
+                <input
+                  placeholder="添加任务或日程..."
+                  value={scheduleDraft?.title ?? ""}
+                  onChange={(event) =>
+                    setScheduleDraft((current) => ({
+                      title: event.currentTarget.value,
+                      date: current?.date ?? today,
+                      startTime: current?.startTime ?? "12:00",
+                      endTime: current?.endTime ?? "13:00",
+                      color: current?.color ?? "blue",
+                    }))
+                  }
+                />
+                <div className="quick-card__actions">
+                  <button
+                    className="ghost-action"
+                    onClick={() =>
+                      patchAppData((current) => ({
+                        ...current,
+                        tasks: [
+                          createTask({
+                            title: scheduleDraft?.title || "新任务",
+                            date: today,
+                          }),
+                          ...current.tasks,
+                        ],
+                      }))
+                    }
+                  >
+                    任务
+                  </button>
+                  <button
+                    className="ghost-action"
+                    onClick={() =>
+                      setScheduleDraft((current) => ({
+                        title: current?.title || "新日程",
+                        date: current?.date ?? today,
+                        startTime: current?.startTime ?? "12:00",
+                        endTime: current?.endTime ?? "13:00",
+                        color: current?.color ?? "blue",
+                      }))
+                    }
+                  >
+                    日程
+                  </button>
+                </div>
+              </div>
+
+              <div className="sidebar-group">
+                <div className="sidebar-group__title">待确认</div>
+                {tasks
+                  .filter((task) => task.status === "todo")
+                  .slice(0, 2)
+                  .map((task) => (
+                    <div key={task.id} className="sidebar-task">
+                      <Circle size={16} />
+                      <span>{task.title}</span>
+                    </div>
+                  ))}
+              </div>
+
+              <div className="sidebar-group">
+                <div className="sidebar-group__title">本周重点</div>
+                {tasks.slice(0, 4).map((task) => (
+                  <div key={task.id} className="sidebar-task">
+                    {task.status === "done" ? <Check size={16} /> : <Circle size={16} />}
+                    <span>{task.title}</span>
+                  </div>
+                ))}
+              </div>
+            </aside>
+
+            <div className="planner-main">
+              <header className="planner-header">
+                <div className="planner-header__nav">
+                  <button className="icon-button" onClick={() => setWeekAnchor(addDays(weekAnchor, -7))}>
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button className="today-jump" onClick={() => setWeekAnchor(today)}>
+                    今天
+                  </button>
+                  <button className="icon-button" onClick={() => setWeekAnchor(addDays(weekAnchor, 7))}>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+                <h2>{formatWeekRange(weekAnchor)}</h2>
+                <div className="view-switch">
+                  {(["today", "week", "month"] as AppView[]).map((view) => (
+                    <button
+                      key={view}
+                      className={activeView === view ? "is-active" : ""}
+                      onClick={() => setActiveView(view)}
+                    >
+                      {view === "today" ? "日" : view === "week" ? "周" : "月"}
+                    </button>
+                  ))}
+                </div>
+              </header>
+
+              <div className="week-grid-shell">
+                <div className="week-grid__header">
+                  <div className="week-grid__timezone">GMT+8</div>
+                  {days.map((day) => (
+                    <div key={day} className={`week-grid__day ${day === today ? "is-today" : ""}`}>
+                      <span>{weekdayLabel(day)}</span>
+                      <strong>{day.slice(5).replace("-", "/")}</strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="week-grid">
+                  <div className="week-grid__hours">
+                    {Array.from({ length: 17 }, (_, index) => (
+                      <span key={index}>{String(index + 6).padStart(2, "0")}:00</span>
+                    ))}
+                  </div>
+
+                  <div className="week-grid__columns">
+                    {days.map((day) => {
+                      const daySchedules = currentWeekSchedules.filter((schedule) => schedule.date === day);
+                      return (
+                        <button
+                          key={day}
+                          className="week-grid__column"
+                          onClick={() =>
+                            setScheduleDraft({
+                              title: "新日程",
+                              date: day,
+                              startTime: "12:00",
+                              endTime: "13:00",
+                              color: "blue",
+                              reminderRules: appData.settings.defaultReminderRules,
+                            })
+                          }
+                        >
+                          {Array.from({ length: 16 }, (_, hourIndex) => (
+                            <span key={hourIndex} className="week-grid__slot" />
+                          ))}
+
+                          {daySchedules.map((schedule) => (
+                            <div
+                              key={schedule.id}
+                              className={`schedule-card ${scheduleColorClass(schedule.color)}`}
+                              style={{
+                                top: `${scheduleBlockTop(schedule.startTime)}%`,
+                                height: `${scheduleBlockHeight(schedule.startTime, schedule.endTime)}%`,
+                              }}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedScheduleId(schedule.id);
+                                setScheduleDraft(null);
+                              }}
+                            >
+                              <div>{schedule.startTime} - {schedule.endTime}</div>
+                              <strong>{schedule.title}</strong>
+                            </div>
+                          ))}
+
+                          {daySchedules.length === 0 && (
+                            <div className="week-grid__hint">
+                              <Plus size={16} />
+                              <span>点击创建日程</span>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <aside className="detail-panel">
+              {scheduleDraft ? (
+                <>
+                  <h3>{scheduleDraft.id ? "编辑日程" : "创建日程"}</h3>
+                  <div className="detail-grid">
+                    <div className="detail-item detail-item--column">
+                      <span className="detail-label">标题</span>
+                      <input
+                        value={scheduleDraft.title}
+                        onChange={(event) =>
+                          setScheduleDraft((current) => current ? { ...current, title: event.currentTarget.value } : current)
+                        }
+                      />
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label">日期</span>
+                      <input
+                        value={scheduleDraft.date}
+                        onChange={(event) =>
+                          setScheduleDraft((current) => current ? { ...current, date: event.currentTarget.value } : current)
+                        }
+                      />
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label">开始</span>
+                      <input
+                        value={scheduleDraft.startTime}
+                        onChange={(event) =>
+                          setScheduleDraft((current) => current ? { ...current, startTime: event.currentTarget.value } : current)
+                        }
+                      />
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label">结束</span>
+                      <input
+                        value={scheduleDraft.endTime}
+                        onChange={(event) =>
+                          setScheduleDraft((current) => current ? { ...current, endTime: event.currentTarget.value } : current)
+                        }
+                      />
+                    </div>
+                    <div className="detail-item detail-item--column">
+                      <span className="detail-label">地点</span>
+                      <input
+                        value={scheduleDraft.location ?? ""}
+                        onChange={(event) =>
+                          setScheduleDraft((current) => current ? { ...current, location: event.currentTarget.value } : current)
+                        }
+                      />
+                    </div>
+                    <div className="detail-item detail-item--column">
+                      <span className="detail-label">备注</span>
+                      <textarea
+                        value={scheduleDraft.note ?? ""}
+                        onChange={(event) =>
+                          setScheduleDraft((current) => current ? { ...current, note: event.currentTarget.value } : current)
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="detail-actions">
+                    <button className="primary-action" onClick={saveScheduleDraft}>
+                      <Check size={16} /> 保存日程
+                    </button>
+                    <button className="ghost-action" onClick={() => setScheduleDraft(null)}>取消</button>
+                  </div>
+                </>
+              ) : selectedSchedule ? (
+                <>
+                  <h3>{selectedSchedule.title}</h3>
+                  <div className={`priority-badge priority-badge--${selectedSchedule.color}`}>{selectedSchedule.color === "red" ? "重要日程" : "普通日程"}</div>
+                  <div className="detail-grid">
+                    <div className="detail-item">
+                      <span className="detail-label"><Calendar size={16} />日期</span>
+                      <span>{selectedSchedule.date}</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label"><Clock3 size={16} />时间</span>
+                      <span>{selectedSchedule.startTime} - {selectedSchedule.endTime}</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label"><Bell size={16} />提醒</span>
+                      <span>{selectedSchedule.reminderRules.join(" / ")} 小时前</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="detail-label"><MapPin size={16} />地点</span>
+                      <span>{selectedSchedule.location || "未设置"}</span>
+                    </div>
+                  </div>
+                  <div className="detail-note">
+                    <div className="detail-note__title"><FileText size={16} />备注</div>
+                    <textarea
+                      value={selectedSchedule.note ?? ""}
+                      onChange={(event) => updateSchedule(selectedSchedule.id, { note: event.currentTarget.value })}
+                    />
+                  </div>
+                  <div className="detail-actions">
+                    <button className="primary-action" onClick={() => setScheduleDraft(selectedSchedule)}>
+                      <SquarePen size={16} /> 编辑日程
+                    </button>
+                    <button className="danger-action" onClick={() => deleteSchedule(selectedSchedule.id)}>
+                      <Trash2 size={16} /> 删除日程
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="empty-side">点击时间块或空白区域创建日程</div>
+              )}
+            </aside>
+          </section>
+        )}
+
+        {activeView === "month" && (
+          <section className="month-view">
+            <header className="planner-header">
+              <div className="planner-header__nav">
+                <button className="icon-button" onClick={() => setMonthAnchor(addDays(monthAnchor, -31))}>
+                  <ChevronLeft size={16} />
+                </button>
+                <h2>{formatMonthLabel(monthAnchor)}</h2>
+                <button className="icon-button" onClick={() => setMonthAnchor(addDays(monthAnchor, 31))}>
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+              <div className="view-switch">
+                {(["today", "week", "month"] as AppView[]).map((view) => (
+                  <button
+                    key={view}
+                    className={activeView === view ? "is-active" : ""}
+                    onClick={() => setActiveView(view)}
+                  >
+                    {view === "today" ? "日" : view === "week" ? "周" : "月"}
+                  </button>
+                ))}
+              </div>
+            </header>
+
+            <div className="month-grid">
+              {["日", "一", "二", "三", "四", "五", "六"].map((label) => (
+                <div key={label} className="month-grid__weekday">{label}</div>
+              ))}
+
+              {currentMonthGrid.map((dateKey) => {
+                const items = currentMonthSchedules.filter((schedule) => schedule.date === dateKey);
+                return (
+                  <button
+                    key={dateKey}
+                    className={`month-grid__cell ${sameMonth(dateKey, monthAnchor) ? "" : "is-muted"} ${
+                      dateKey === today ? "is-today" : ""
+                    }`}
+                    onClick={() => {
+                      setWeekAnchor(dateKey);
+                      setActiveView("week");
+                    }}
+                  >
+                    <div className="month-grid__date">{new Date(dateKey).getDate()}</div>
+                    <div className="month-grid__items">
+                      {items.slice(0, 3).map((schedule) => (
+                        <div key={schedule.id} className={`month-grid__item ${scheduleColorClass(schedule.color)}`}>
+                          {schedule.title}
+                        </div>
+                      ))}
+                      {items.length > 3 ? <div className="month-grid__more">+{items.length - 3}</div> : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {activeView === "completed" && (
+          <section className="list-view">
+            <div className="list-view__header">
+              <h1>已完成</h1>
+              <span>{doneTasks.length} 项</span>
+            </div>
+            <div className="task-list">
+              {doneTasks.map((task) => (
+                <div key={task.id} className="task-row task-row--done">
+                  <span className="task-toggle task-toggle--done"><Check size={15} /></span>
+                  <span className="task-main">
+                    <span className="task-title">{task.title}</span>
+                    <span className="task-tags">
+                      <span className="task-tag">{task.displayDate}</span>
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {activeView === "settings" && (
+          <section className="settings-view">
+            <div className="list-view__header">
+              <h1>设置</h1>
+              <span>本地桌面应用</span>
+            </div>
+
+            <div className="settings-card">
+              <div>
+                <h3>开机自启</h3>
+                <p>登录 Windows 后自动启动 MyTodoist。</p>
+              </div>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={appData.settings.autostartEnabled}
+                  onChange={(event) => {
+                    void handleAutostartToggle(event.currentTarget.checked);
+                  }}
+                />
+                <span />
+              </label>
+            </div>
+
+            <div className="settings-card">
+              <div>
+                <h3>关闭窗口最小化到托盘</h3>
+                <p>关闭主窗口时保留后台提醒和托盘入口。</p>
+              </div>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={appData.settings.closeToTray}
+                  onChange={(event) =>
+                    patchAppData((current) => ({
+                      ...current,
+                      settings: {
+                        ...current.settings,
+                        closeToTray: event.currentTarget.checked,
+                      },
+                    }))
+                  }
+                />
+                <span />
+              </label>
+            </div>
+
+            <div className="settings-card settings-card--column">
+              <div>
+                <h3>默认提醒规则</h3>
+                <p>当前默认：24 小时 / 6 小时 / 1 小时前。</p>
+              </div>
+              <div className="preset-row">
+                {[24, 6, 1].map((value) => (
+                  <label key={value} className="checkbox-chip">
+                    <input
+                      type="checkbox"
+                      checked={appData.settings.defaultReminderRules.includes(value)}
+                      onChange={(event) => {
+                        patchAppData((current) => {
+                          const nextRules = event.currentTarget.checked
+                            ? [...current.settings.defaultReminderRules, value]
+                            : current.settings.defaultReminderRules.filter((item) => item !== value);
+                          return {
+                            ...current,
+                            settings: {
+                              ...current.settings,
+                              defaultReminderRules: nextRules.sort((a, b) => b - a),
+                            },
+                          };
+                        });
+                      }}
+                    />
+                    <span>{value === 24 ? "24 小时前" : `${value} 小时前`}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      <div className="reminder-stack">
+        {pendingReminders.slice(0, 3).map((log) => {
+          const schedule = schedules.find((item) => item.id === log.scheduleId);
+          if (!schedule) return null;
+          return (
+            <div key={log.id} className="reminder-card">
+              <div className="reminder-card__header">
+                <div className="reminder-brand">
+                  <div className="reminder-brand__dot">✓</div>
+                  <span>MyTodoist</span>
+                </div>
+                <button className="icon-button" onClick={() => dismissReminder(log.id, "dismissed")}>
+                  <Plus size={16} style={{ transform: "rotate(45deg)" }} />
+                </button>
+              </div>
+              <div className="reminder-card__body">
+                <div className="reminder-accent" />
+                <div>
+                  <h4>{schedule.title}</h4>
+                  <div className="reminder-meta"><Calendar size={16} /> {schedule.date} {weekdayLabel(schedule.date)}</div>
+                  <div className="reminder-meta"><Clock3 size={16} /> {schedule.startTime} - {schedule.endTime}</div>
+                  <div className="reminder-label">{log.label}</div>
+                  {schedule.location ? <div className="reminder-meta"><MapPin size={16} /> {schedule.location}</div> : null}
+                  {schedule.note ? <div className="reminder-meta"><FileText size={16} /> {schedule.note}</div> : null}
+                </div>
+              </div>
+              <div className="reminder-actions">
+                <button className="dark-action" onClick={() => selectReminder(log)}>查看详情</button>
+                <button className="ghost-action" onClick={() => dismissReminder(log.id, "dismissed")}>关闭</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ReminderPopupWindow() {
+  const params = new URLSearchParams(window.location.search);
+  const logId = params.get("logId") ?? "";
+  const scheduleId = params.get("scheduleId") ?? "";
+  const date = params.get("date") ?? "";
+  const title = params.get("title") ?? "";
+  const reminderLabel = params.get("reminderLabel") ?? "";
+  const startTime = params.get("startTime") ?? "";
+  const endTime = params.get("endTime") ?? "";
+  const location = params.get("location") ?? "";
+  const note = params.get("note") ?? "";
+  const currentWindow = getCurrentWebviewWindow();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void emit("reminder-action", {
+        logId,
+        action: "dismissed",
+        scheduleId,
+        date,
+      });
+      void currentWindow.close();
+    }, 5 * 60 * 1000);
+    return () => window.clearTimeout(timer);
+  }, [currentWindow, date, logId, scheduleId]);
+
+  async function handleClose(action: ReminderLog["status"]) {
+    if (action === "opened") {
+      await showMainWindow("week").catch(() => undefined);
+    }
+    await emit("reminder-action", {
+      logId,
+      action,
+      scheduleId,
+      date,
+    });
+    await currentWindow.close();
+  }
+
+  return (
+    <div className="popup-shell">
+      <div className="reminder-card reminder-card--window">
+        <div className="reminder-card__header">
+          <div className="reminder-brand">
+            <div className="reminder-brand__dot">✓</div>
+            <span>MyTodoist</span>
+          </div>
+          <button className="icon-button" onClick={() => void handleClose("dismissed")}>
+            <Plus size={16} style={{ transform: "rotate(45deg)" }} />
+          </button>
+        </div>
+        <div className="reminder-card__body">
+          <div className="reminder-accent" />
+          <div>
+            <h4>{title}</h4>
+            <div className="reminder-meta"><Calendar size={16} /> {date} {weekdayLabel(date)}</div>
+            <div className="reminder-meta"><Clock3 size={16} /> {startTime} - {endTime}</div>
+            <div className="reminder-label">{reminderLabel}</div>
+            {location ? <div className="reminder-meta"><MapPin size={16} /> {location}</div> : null}
+            {note ? <div className="reminder-meta"><FileText size={16} /> {note}</div> : null}
+          </div>
+        </div>
+        <div className="reminder-actions">
+          <button className="dark-action" onClick={() => void handleClose("opened")}>查看详情</button>
+          <button className="ghost-action" onClick={() => void handleClose("dismissed")}>关闭</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;
