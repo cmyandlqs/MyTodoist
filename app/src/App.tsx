@@ -109,6 +109,13 @@ async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
 
 function App() {
   const popupMode = new URLSearchParams(window.location.search).get("popup") === "1";
+  useEffect(() => {
+    document.body.dataset.popup = popupMode ? "1" : "0";
+    return () => {
+      delete document.body.dataset.popup;
+    };
+  }, [popupMode]);
+
   if (popupMode) {
     return <ReminderPopupWindow />;
   }
@@ -247,15 +254,21 @@ function App() {
   );
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? currentTodayTasks[0] ?? null;
-  const selectedSchedule =
-    schedules.find((schedule) => schedule.id === selectedScheduleId) ??
-    (scheduleDraft ? null : currentWeekSchedules[0] ?? null);
+  const selectedSchedule = schedules.find((schedule) => schedule.id === selectedScheduleId) ?? null;
 
   useEffect(() => {
     if (!selectedTaskId && currentTodayTasks[0]) {
       setSelectedTaskId(currentTodayTasks[0].id);
     }
   }, [currentTodayTasks, selectedTaskId]);
+
+  useEffect(() => {
+    if (!selectedScheduleId) return;
+    const isVisibleInCurrentWeek = currentWeekSchedules.some((schedule) => schedule.id === selectedScheduleId);
+    if (!isVisibleInCurrentWeek) {
+      setSelectedScheduleId(null);
+    }
+  }, [currentWeekSchedules, selectedScheduleId]);
 
   function patchAppData(mutator: (current: AppData) => AppData) {
     setAppData((current) => (current ? mutator(current) : current));
@@ -646,7 +659,7 @@ function App() {
         )}
 
         {activeView === "week" && (
-          <section className="week-view">
+          <section className={`week-view ${scheduleDraft || selectedSchedule ? "week-view--with-detail" : ""}`}>
             <aside className="planner-sidebar">
               <div className="mini-calendar">
                 <div className="mini-calendar__header">
@@ -841,8 +854,8 @@ function App() {
                                 setScheduleDraft(null);
                               }}
                             >
-                              <div>{schedule.startTime} - {schedule.endTime}</div>
-                              <strong>{schedule.title}</strong>
+                              <div className="schedule-card__time">{schedule.startTime} - {schedule.endTime}</div>
+                              <strong className="schedule-card__title">{schedule.title}</strong>
                             </div>
                           ))}
 
@@ -860,116 +873,116 @@ function App() {
               </div>
             </div>
 
-            <aside className="detail-panel">
-              {scheduleDraft ? (
-                <>
-                  <h3>{scheduleDraft.id ? "编辑日程" : "创建日程"}</h3>
-                  <div className="detail-grid">
-                    <div className="detail-item detail-item--column">
-                      <span className="detail-label">标题</span>
-                      <input
-                        value={scheduleDraft.title}
-                        onChange={(event) =>
-                          setScheduleDraft((current) => current ? { ...current, title: event.currentTarget.value } : current)
-                        }
-                      />
+            {(scheduleDraft || selectedSchedule) && (
+              <aside className="detail-panel">
+                {scheduleDraft ? (
+                  <>
+                    <h3>{scheduleDraft.id ? "编辑日程" : "创建日程"}</h3>
+                    <div className="detail-grid">
+                      <div className="detail-item detail-item--column">
+                        <span className="detail-label">标题</span>
+                        <input
+                          value={scheduleDraft.title}
+                          onChange={(event) =>
+                            setScheduleDraft((current) => current ? { ...current, title: event.currentTarget.value } : current)
+                          }
+                        />
+                      </div>
+                      <div className="detail-item">
+                        <span className="detail-label">日期</span>
+                        <input
+                          value={scheduleDraft.date}
+                          onChange={(event) =>
+                            setScheduleDraft((current) => current ? { ...current, date: event.currentTarget.value } : current)
+                          }
+                        />
+                      </div>
+                      <div className="detail-item">
+                        <span className="detail-label">开始</span>
+                        <input
+                          value={scheduleDraft.startTime}
+                          onChange={(event) =>
+                            setScheduleDraft((current) => current ? { ...current, startTime: event.currentTarget.value } : current)
+                          }
+                        />
+                      </div>
+                      <div className="detail-item">
+                        <span className="detail-label">结束</span>
+                        <input
+                          value={scheduleDraft.endTime}
+                          onChange={(event) =>
+                            setScheduleDraft((current) => current ? { ...current, endTime: event.currentTarget.value } : current)
+                          }
+                        />
+                      </div>
+                      <div className="detail-item detail-item--column">
+                        <span className="detail-label">地点</span>
+                        <input
+                          value={scheduleDraft.location ?? ""}
+                          onChange={(event) =>
+                            setScheduleDraft((current) => current ? { ...current, location: event.currentTarget.value } : current)
+                          }
+                        />
+                      </div>
+                      <div className="detail-item detail-item--column">
+                        <span className="detail-label">备注</span>
+                        <textarea
+                          value={scheduleDraft.note ?? ""}
+                          onChange={(event) =>
+                            setScheduleDraft((current) => current ? { ...current, note: event.currentTarget.value } : current)
+                          }
+                        />
+                      </div>
                     </div>
-                    <div className="detail-item">
-                      <span className="detail-label">日期</span>
-                      <input
-                        value={scheduleDraft.date}
-                        onChange={(event) =>
-                          setScheduleDraft((current) => current ? { ...current, date: event.currentTarget.value } : current)
-                        }
-                      />
-                    </div>
-                    <div className="detail-item">
-                      <span className="detail-label">开始</span>
-                      <input
-                        value={scheduleDraft.startTime}
-                        onChange={(event) =>
-                          setScheduleDraft((current) => current ? { ...current, startTime: event.currentTarget.value } : current)
-                        }
-                      />
-                    </div>
-                    <div className="detail-item">
-                      <span className="detail-label">结束</span>
-                      <input
-                        value={scheduleDraft.endTime}
-                        onChange={(event) =>
-                          setScheduleDraft((current) => current ? { ...current, endTime: event.currentTarget.value } : current)
-                        }
-                      />
-                    </div>
-                    <div className="detail-item detail-item--column">
-                      <span className="detail-label">地点</span>
-                      <input
-                        value={scheduleDraft.location ?? ""}
-                        onChange={(event) =>
-                          setScheduleDraft((current) => current ? { ...current, location: event.currentTarget.value } : current)
-                        }
-                      />
-                    </div>
-                    <div className="detail-item detail-item--column">
-                      <span className="detail-label">备注</span>
-                      <textarea
-                        value={scheduleDraft.note ?? ""}
-                        onChange={(event) =>
-                          setScheduleDraft((current) => current ? { ...current, note: event.currentTarget.value } : current)
-                        }
-                      />
-                    </div>
-                  </div>
 
-                  <div className="detail-actions">
-                    <button className="primary-action" onClick={saveScheduleDraft}>
-                      <Check size={16} /> 保存日程
-                    </button>
-                    <button className="ghost-action" onClick={() => setScheduleDraft(null)}>取消</button>
-                  </div>
-                </>
-              ) : selectedSchedule ? (
-                <>
-                  <h3>{selectedSchedule.title}</h3>
-                  <div className={`priority-badge priority-badge--${selectedSchedule.color}`}>{selectedSchedule.color === "red" ? "重要日程" : "普通日程"}</div>
-                  <div className="detail-grid">
-                    <div className="detail-item">
-                      <span className="detail-label"><Calendar size={16} />日期</span>
-                      <span>{selectedSchedule.date}</span>
+                    <div className="detail-actions">
+                      <button className="primary-action" onClick={saveScheduleDraft}>
+                        <Check size={16} /> 保存日程
+                      </button>
+                      <button className="ghost-action" onClick={() => setScheduleDraft(null)}>取消</button>
                     </div>
-                    <div className="detail-item">
-                      <span className="detail-label"><Clock3 size={16} />时间</span>
-                      <span>{selectedSchedule.startTime} - {selectedSchedule.endTime}</span>
+                  </>
+                ) : selectedSchedule ? (
+                  <>
+                    <h3>{selectedSchedule.title}</h3>
+                    <div className={`priority-badge priority-badge--${selectedSchedule.color}`}>{selectedSchedule.color === "red" ? "重要日程" : "普通日程"}</div>
+                    <div className="detail-grid">
+                      <div className="detail-item">
+                        <span className="detail-label"><Calendar size={16} />日期</span>
+                        <span>{selectedSchedule.date}</span>
+                      </div>
+                      <div className="detail-item">
+                        <span className="detail-label"><Clock3 size={16} />时间</span>
+                        <span>{selectedSchedule.startTime} - {selectedSchedule.endTime}</span>
+                      </div>
+                      <div className="detail-item">
+                        <span className="detail-label"><Bell size={16} />提醒</span>
+                        <span>{selectedSchedule.reminderRules.join(" / ")} 小时前</span>
+                      </div>
+                      <div className="detail-item">
+                        <span className="detail-label"><MapPin size={16} />地点</span>
+                        <span>{selectedSchedule.location || "未设置"}</span>
+                      </div>
                     </div>
-                    <div className="detail-item">
-                      <span className="detail-label"><Bell size={16} />提醒</span>
-                      <span>{selectedSchedule.reminderRules.join(" / ")} 小时前</span>
+                    <div className="detail-note">
+                      <div className="detail-note__title"><FileText size={16} />备注</div>
+                      <textarea
+                        value={selectedSchedule.note ?? ""}
+                        onChange={(event) => updateSchedule(selectedSchedule.id, { note: event.currentTarget.value })}
+                      />
                     </div>
-                    <div className="detail-item">
-                      <span className="detail-label"><MapPin size={16} />地点</span>
-                      <span>{selectedSchedule.location || "未设置"}</span>
+                    <div className="detail-actions">
+                      <button className="primary-action" onClick={() => setScheduleDraft(selectedSchedule)}>
+                        <SquarePen size={16} /> 编辑日程
+                      </button>
+                      <button className="danger-action" onClick={() => deleteSchedule(selectedSchedule.id)}>
+                        <Trash2 size={16} /> 删除日程
+                      </button>
                     </div>
-                  </div>
-                  <div className="detail-note">
-                    <div className="detail-note__title"><FileText size={16} />备注</div>
-                    <textarea
-                      value={selectedSchedule.note ?? ""}
-                      onChange={(event) => updateSchedule(selectedSchedule.id, { note: event.currentTarget.value })}
-                    />
-                  </div>
-                  <div className="detail-actions">
-                    <button className="primary-action" onClick={() => setScheduleDraft(selectedSchedule)}>
-                      <SquarePen size={16} /> 编辑日程
-                    </button>
-                    <button className="danger-action" onClick={() => deleteSchedule(selectedSchedule.id)}>
-                      <Trash2 size={16} /> 删除日程
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="empty-side">点击时间块或空白区域创建日程</div>
-              )}
-            </aside>
+                  </>
+                ) : null}
+              </aside>
+            )}
           </section>
         )}
 

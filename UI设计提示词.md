@@ -39,6 +39,7 @@
 2. `周视图`
 3. `月视图`
 4. `提醒弹窗`
+5. `应用图标`
 
 ---
 
@@ -114,4 +115,30 @@ Reduce gradients, reduce ornament, reduce large cards, reduce visual effects, an
 
 ```text
 Make the calendar grid more precise, reduce visual noise, use thinner dividers, improve the time-scale hierarchy, and make schedule occupancy easier to scan at a glance.
+```
+
+---
+
+## 8. 应用图标完整提示词
+
+```text
+Design a premium desktop app icon for a personal todo and schedule manager called MyTodoist. The icon is for a real Windows productivity application that lives on the desktop, taskbar, tray area, installer, and notification surfaces. The visual direction should be inspired by the calm, premium, restrained aesthetic of Claude and Claude Code: elegant, rational, quiet, refined, modern, professional, minimal, and highly recognizable at small sizes. The icon should feel like serious software used every day, not like a playful consumer app.
+
+Create a square app icon with a softly rounded-corner container. Use a light warm neutral base, subtle depth, crisp edges, and a restrained accent palette. The icon should combine the idea of task management and calendar planning into one simple symbol. Preferred concept: a minimal rounded square or card surface with a subtle check mark integrated into a clean calendar or planner grid motif. The symbol should be geometric, balanced, centered, and readable at 16px, 32px, 64px, and 128px sizes. Keep the shape simple and memorable. The icon should look polished in Windows taskbar and system tray contexts. The overall mood should be premium, mature, quiet, and highly usable.
+
+Use very limited colors: warm off-white, soft stone, muted charcoal, and a restrained desaturated blue accent, with optional tiny soft green only if needed. Keep contrast strong enough for small-size recognition. Make the icon look like a shipping software product icon, not a concept illustration. No text, no letters, no brand initials unless absolutely unavoidable. No busy details. No complicated multi-object scene. No mascot. No 3D toy feeling.
+
+Generate on a clean neutral background and keep the icon centered with comfortable padding so it can be cropped into Windows .ico sizes cleanly.
+
+Avoid cartoon style, avoid neon colors, avoid glossy mobile-app style, avoid oversized gradients, avoid purple-heavy themes, avoid gaming icon aesthetics, avoid mascots, avoid emojis, avoid heavy skeuomorphism, avoid excessive shadows, avoid tiny unreadable details, avoid handwriting motifs, avoid social-media style stickers, avoid clutter, avoid bright warning red, avoid dark cyberpunk style, avoid overdecorated calendar pages, avoid letters M or T as the main concept.
+```
+
+### 图标出图建议
+
+- 建议先生成 `1024x1024`
+- 构图尽量居中，四周保留安全留白
+- 如果第一轮太花，可以追加下面这句：
+
+```text
+Make it more restrained, flatter, cleaner, and more recognizable at tiny Windows tray sizes. Reduce decoration and strengthen the core symbol.
 ```

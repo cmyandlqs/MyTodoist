@@ -1,15 +1,16 @@
 :root {
   color: #1f2937;
-  background: #f6f5f1;
+  background: #f3f1ec;
   font-family:
+    "Segoe UI Variable Text",
     "Segoe UI",
-    "PingFang SC",
     "Microsoft YaHei UI",
+    "PingFang SC",
     sans-serif;
-  --bg: #f6f5f1;
+  --bg: #f3f1ec;
   --panel: rgba(255, 255, 255, 0.88);
   --panel-strong: #ffffff;
-  --panel-soft: #f7f8fb;
+  --panel-soft: #f7f5f1;
   --text: #1f2937;
   --text-soft: #64748b;
   --border: rgba(15, 23, 42, 0.08);
@@ -20,7 +21,12 @@
   --success: #4ea66d;
   --success-soft: rgba(78, 166, 109, 0.14);
   --muted: #b1b8c5;
-  --shadow: 0 18px 60px rgba(90, 96, 122, 0.12);
+  --shadow: 0 24px 72px rgba(75, 81, 102, 0.12);
+  --shadow-soft: 0 10px 28px rgba(73, 78, 93, 0.08);
+  --radius-shell: 32px;
+  --radius-panel: 28px;
+  --radius-card: 20px;
+  --radius-control: 14px;
 }
 
 * {
@@ -36,10 +42,15 @@ body,
 
 body {
   background:
-    radial-gradient(circle at top, rgba(115, 141, 188, 0.18), transparent 42%),
+    radial-gradient(circle at top, rgba(120, 144, 188, 0.12), transparent 40%),
     radial-gradient(circle at right top, rgba(255, 255, 255, 0.86), transparent 34%),
     var(--bg);
   color: var(--text);
+  padding: 16px;
+}
+
+body[data-popup="1"] {
+  padding: 0;
 }
 
 button,
@@ -61,15 +72,15 @@ textarea,
 select {
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: rgba(255, 255, 255, 0.82);
-  padding: 12px 14px;
+  padding: 10px 12px;
   color: var(--text);
   outline: none;
 }
 
 textarea {
-  min-height: 120px;
+  min-height: 108px;
   resize: vertical;
 }
 
@@ -87,51 +98,59 @@ textarea {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 260px 1fr;
-  min-height: 100vh;
+  grid-template-columns: 232px 1fr;
+  min-height: calc(100vh - 32px);
   position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-shell);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(252, 250, 246, 0.82);
+  box-shadow: 0 28px 80px rgba(66, 72, 92, 0.14);
 }
 
 .nav-sidebar {
-  padding: 28px 20px 20px;
+  padding: 24px 18px 18px;
   border-right: 1px solid rgba(15, 23, 42, 0.05);
   backdrop-filter: blur(18px);
-  background: rgba(252, 250, 246, 0.72);
+  background: rgba(248, 244, 237, 0.8);
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 18px;
 }
 
 .brand-block {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
+  width: 30px;
+  height: 30px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  background: rgba(17, 24, 39, 0.07);
+  background: linear-gradient(135deg, rgba(45, 62, 98, 0.09), rgba(255, 255, 255, 0.7));
+  border: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .primary-nav {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 12px 14px;
   border-radius: 16px;
   color: var(--text-soft);
   transition: 160ms ease;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .nav-item:hover,
@@ -142,27 +161,27 @@ textarea {
 
 .focus-card {
   margin-top: auto;
-  border-radius: 18px;
+  border-radius: 22px;
   background: rgba(255, 255, 255, 0.75);
   border: 1px solid var(--border);
-  padding: 16px;
-  box-shadow: var(--shadow);
+  padding: 14px;
+  box-shadow: var(--shadow-soft);
 }
 
 .focus-card__meta {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-soft);
 }
 
 .focus-card__time {
-  margin-top: 8px;
-  font-size: 24px;
+  margin-top: 6px;
+  font-size: 20px;
   font-weight: 700;
 }
 
 .main-shell {
   min-width: 0;
-  padding: 24px;
+  padding: 18px;
   display: grid;
 }
 
@@ -170,8 +189,8 @@ textarea {
   min-width: 0;
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid var(--border);
-  border-radius: 28px;
-  padding: 28px;
+  border-radius: var(--radius-panel);
+  padding: 24px;
   box-shadow: var(--shadow);
 }
 
@@ -190,39 +209,44 @@ textarea {
 .list-view__header {
   display: flex;
   justify-content: space-between;
-  gap: 18px;
+  gap: 16px;
 }
 
-.today-header h1,
-.list-view__header h1 {
+.today-header h1 {
   margin: 0;
-  font-size: 56px;
+  font-size: 42px;
   line-height: 1;
   letter-spacing: 0;
 }
 
+.list-view__header h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.05;
+}
+
 .today-header__date,
 .list-view__header span {
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--text-soft);
-  font-size: 18px;
+  font-size: 14px;
 }
 
 .progress-meta {
   display: flex;
   gap: 16px;
-  margin-top: 22px;
+  margin-top: 16px;
   color: var(--text-soft);
-  font-size: 16px;
+  font-size: 13px;
 }
 
 .progress-bar {
-  margin-top: 12px;
-  height: 8px;
+  margin-top: 10px;
+  height: 6px;
   border-radius: 999px;
   background: rgba(17, 24, 39, 0.08);
   overflow: hidden;
-  width: min(460px, 100%);
+  width: min(360px, 100%);
 }
 
 .progress-bar span {
@@ -237,14 +261,14 @@ textarea {
 .planner-header__nav {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .icon-button,
 .today-jump {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
@@ -260,22 +284,23 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 12px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.82);
   color: var(--text-soft);
+  font-size: 13px;
 }
 
 .quick-add {
-  margin-top: 28px;
+  margin-top: 22px;
   display: grid;
   grid-template-columns: 20px 1fr 20px;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
-  padding: 18px 20px;
-  border-radius: 20px;
+  padding: 14px 16px;
+  border-radius: 18px;
   border: 1px solid rgba(60, 93, 155, 0.16);
   background: rgba(255, 255, 255, 0.9);
 }
@@ -287,7 +312,7 @@ textarea {
 }
 
 .section-header {
-  margin-top: 22px;
+  margin-top: 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -298,18 +323,18 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 24px;
+  font-size: 18px;
   font-weight: 700;
 }
 
 .count-chip {
-  min-width: 32px;
-  height: 32px;
+  min-width: 28px;
+  height: 28px;
   border-radius: 999px;
   background: rgba(17, 24, 39, 0.06);
   display: grid;
   place-items: center;
-  font-size: 14px;
+  font-size: 12px;
   color: var(--text-soft);
 }
 
@@ -324,12 +349,13 @@ textarea {
 .task-filter,
 .view-switch button,
 .checkbox-chip span {
-  height: 36px;
-  padding: 0 14px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.82);
   color: var(--text-soft);
+  font-size: 12px;
 }
 
 .task-filter--active,
@@ -340,25 +366,25 @@ textarea {
 }
 
 .task-list {
-  margin-top: 16px;
+  margin-top: 12px;
   border-top: 1px solid rgba(15, 23, 42, 0.05);
 }
 
 .task-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  grid-template-columns: 32px 1fr auto;
   align-items: center;
-  gap: 14px;
-  padding: 16px 8px;
+  gap: 12px;
+  padding: 12px 6px;
   border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   text-align: left;
 }
 
 .task-row--selected {
-  margin: 8px 0;
-  padding: 16px 14px;
-  border-radius: 18px;
+  margin: 6px 0;
+  padding: 14px 12px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: inset 0 0 0 1px rgba(53, 117, 226, 0.35);
 }
@@ -368,8 +394,8 @@ textarea {
 }
 
 .task-toggle {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
   border: 2px solid rgba(17, 24, 39, 0.2);
   display: grid;
@@ -385,12 +411,13 @@ textarea {
 .task-main {
   min-width: 0;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .task-title {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.35;
 }
 
 .task-tags {
@@ -403,10 +430,10 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: 24px;
   border-radius: 999px;
-  padding: 0 10px;
-  font-size: 13px;
+  padding: 0 8px;
+  font-size: 12px;
   color: var(--text-soft);
   background: rgba(15, 23, 42, 0.06);
 }
@@ -424,8 +451,9 @@ textarea {
 .task-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--text-soft);
+  font-size: 12px;
 }
 
 .priority-dot {
@@ -435,24 +463,25 @@ textarea {
 }
 
 .task-time {
-  min-width: 56px;
+  min-width: 48px;
   text-align: right;
   font-weight: 600;
   color: var(--text);
 }
 
 .list-footer {
-  padding: 18px;
+  padding: 14px;
   text-align: center;
   color: var(--text-soft);
+  font-size: 12px;
 }
 
 .detail-panel {
-  width: 400px;
+  width: 352px;
   background: rgba(255, 255, 255, 0.78);
   border: 1px solid var(--border);
-  border-radius: 28px;
-  padding: 28px;
+  border-radius: var(--radius-panel);
+  padding: 22px;
   box-shadow: var(--shadow);
 }
 
@@ -462,14 +491,14 @@ textarea {
 }
 
 .main-shell:has(.today-view) {
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 352px;
+  gap: 18px;
 }
 
 .detail-panel__title-row {
   display: grid;
   grid-template-columns: 28px 1fr;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
 }
 
@@ -502,18 +531,18 @@ textarea {
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 700;
 }
 
 .priority-badge {
-  margin-top: 20px;
+  margin-top: 16px;
   display: inline-flex;
   align-items: center;
-  height: 32px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 10px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -536,9 +565,9 @@ textarea {
 }
 
 .detail-grid {
-  margin-top: 24px;
+  margin-top: 18px;
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .detail-item {
@@ -557,22 +586,24 @@ textarea {
   align-items: center;
   gap: 8px;
   color: var(--text-soft);
+  font-size: 13px;
 }
 
 .status-pill {
   justify-self: end;
-  height: 34px;
-  padding: 0 14px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   background: rgba(53, 117, 226, 0.12);
   color: var(--primary);
+  font-size: 12px;
 }
 
 .detail-note {
-  margin-top: 24px;
-  padding-top: 24px;
+  margin-top: 18px;
+  padding-top: 18px;
   border-top: 1px solid rgba(15, 23, 42, 0.06);
 }
 
@@ -585,23 +616,25 @@ textarea {
 }
 
 .detail-actions {
-  margin-top: 24px;
+  margin-top: 20px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .primary-action,
 .ghost-action,
 .danger-action,
 .dark-action {
-  height: 48px;
-  border-radius: 14px;
+  height: 42px;
+  border-radius: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.84);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .primary-action {
@@ -623,13 +656,17 @@ textarea {
   margin-top: 18px;
   text-align: center;
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .week-view {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr) 400px;
-  gap: 24px;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 18px;
+}
+
+.week-view--with-detail {
+  grid-template-columns: 224px minmax(0, 1fr) 304px;
 }
 
 .planner-sidebar,
@@ -637,17 +674,17 @@ textarea {
 .month-view,
 .list-view,
 .settings-view {
-  border-radius: 28px;
+  border-radius: var(--radius-panel);
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.74);
   box-shadow: var(--shadow);
 }
 
 .planner-sidebar {
-  padding: 22px;
+  padding: 16px;
   display: grid;
   align-content: start;
-  gap: 18px;
+  gap: 14px;
 }
 
 .mini-calendar__header,
@@ -658,26 +695,28 @@ textarea {
   justify-content: space-between;
   gap: 12px;
   font-weight: 700;
+  font-size: 13px;
 }
 
 .mini-calendar__weekdays,
 .mini-calendar__grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 8px;
-  margin-top: 14px;
+  gap: 5px;
+  margin-top: 10px;
 }
 
 .mini-calendar__weekdays {
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: 11px;
 }
 
 .mini-calendar__cell {
   aspect-ratio: 1;
-  border-radius: 12px;
+  border-radius: 9px;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
 }
 
 .mini-calendar__cell.is-muted {
@@ -691,29 +730,37 @@ textarea {
 
 .quick-card,
 .sidebar-group {
-  padding-top: 18px;
+  padding-top: 14px;
   border-top: 1px solid rgba(15, 23, 42, 0.06);
 }
 
 .quick-card__actions {
-  margin-top: 12px;
+  margin-top: 8px;
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .sidebar-task {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 0;
+  gap: 8px;
+  padding: 7px 0;
   color: var(--text-soft);
+  font-size: 12px;
+}
+
+.sidebar-task span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .planner-main,
 .month-view,
 .list-view,
 .settings-view {
-  padding: 22px;
+  padding: 18px;
   min-width: 0;
 }
 
@@ -723,43 +770,46 @@ textarea {
 
 .planner-header h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 18px;
+  line-height: 1.25;
 }
 
 .week-grid-shell {
-  margin-top: 18px;
+  margin-top: 12px;
   border: 1px solid rgba(15, 23, 42, 0.06);
-  border-radius: 22px;
+  border-radius: 24px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.85);
 }
 
 .week-grid__header {
   display: grid;
-  grid-template-columns: 70px repeat(7, 1fr);
+  grid-template-columns: 50px repeat(7, 1fr);
   border-bottom: 1px solid rgba(15, 23, 42, 0.06);
 }
 
 .week-grid__timezone,
 .week-grid__day {
-  padding: 12px;
+  padding: 9px 6px;
 }
 
 .week-grid__timezone {
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: 11px;
 }
 
 .week-grid__day {
   text-align: center;
   color: var(--text-soft);
+  font-size: 11px;
 }
 
 .week-grid__day strong {
   display: block;
-  margin-top: 6px;
+  margin-top: 3px;
   color: var(--text);
-  font-size: 22px;
+  font-size: 14px;
+  line-height: 1.2;
 }
 
 .week-grid__day.is-today strong {
@@ -768,22 +818,22 @@ textarea {
 
 .week-grid {
   display: grid;
-  grid-template-columns: 70px 1fr;
-  min-height: 880px;
+  grid-template-columns: 50px 1fr;
+  min-height: 820px;
 }
 
 .week-grid__hours {
   display: grid;
   grid-template-rows: repeat(17, 1fr);
   color: var(--text-soft);
-  font-size: 14px;
+  font-size: 11px;
 }
 
 .week-grid__hours span {
   display: flex;
   align-items: start;
   justify-content: center;
-  padding-top: 10px;
+  padding-top: 6px;
 }
 
 .week-grid__columns {
@@ -796,39 +846,56 @@ textarea {
   border-left: 1px solid rgba(15, 23, 42, 0.06);
   background:
     linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px) top/100% calc(100% / 16);
-  min-height: 880px;
+  min-height: 820px;
 }
 
 .week-grid__hint {
   position: absolute;
-  inset: 44% 18px auto 18px;
+  inset: 44% 10px auto 10px;
   border: 1px dashed rgba(15, 23, 42, 0.12);
-  border-radius: 18px;
-  padding: 18px 12px;
+  border-radius: 16px;
+  padding: 12px 8px;
   display: grid;
-  gap: 10px;
+  gap: 6px;
   place-items: center;
   color: var(--text-soft);
+  font-size: 11px;
 }
 
 .schedule-card {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  border-radius: 16px;
+  left: 4px;
+  right: 4px;
+  border-radius: 12px;
   border: 1px solid rgba(53, 117, 226, 0.18);
-  padding: 10px 12px;
+  padding: 7px 8px;
   text-align: left;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 8px 24px rgba(81, 97, 128, 0.08);
+  box-shadow: 0 8px 20px rgba(81, 97, 128, 0.08);
+  min-height: 40px;
 }
 
-.schedule-card strong {
-  display: block;
-  margin-top: 6px;
-  font-size: 18px;
+.schedule-card__time {
+  color: var(--text-soft);
+  font-size: 9px;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.schedule-card__title {
+  display: -webkit-box;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 600;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
 }
 
 .schedule-card--blue {
@@ -847,12 +914,12 @@ textarea {
 }
 
 .month-grid {
-  margin-top: 18px;
+  margin-top: 14px;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 1px;
   background: rgba(15, 23, 42, 0.06);
-  border-radius: 22px;
+  border-radius: 24px;
   overflow: hidden;
 }
 
@@ -862,17 +929,18 @@ textarea {
 }
 
 .month-grid__weekday {
-  padding: 12px 14px;
+  padding: 10px 12px;
   font-weight: 700;
   color: var(--text-soft);
+  font-size: 12px;
 }
 
 .month-grid__cell {
-  min-height: 148px;
-  padding: 12px;
+  min-height: 132px;
+  padding: 10px;
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
 }
 
 .month-grid__cell.is-muted {
@@ -885,20 +953,20 @@ textarea {
 }
 
 .month-grid__date {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .month-grid__items {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .month-grid__item,
 .month-grid__more {
-  border-radius: 12px;
-  padding: 8px 10px;
-  font-size: 13px;
+  border-radius: 10px;
+  padding: 6px 8px;
+  font-size: 12px;
   text-align: left;
   background: rgba(53, 117, 226, 0.1);
 }
@@ -911,12 +979,12 @@ textarea {
 .settings-view {
   display: grid;
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 
 .settings-card {
-  padding: 22px;
-  border-radius: 22px;
+  padding: 18px;
+  border-radius: 20px;
   border: 1px solid rgba(15, 23, 42, 0.06);
   background: rgba(255, 255, 255, 0.88);
   display: flex;
@@ -930,17 +998,19 @@ textarea {
 
 .settings-card h3 {
   margin: 0 0 6px;
+  font-size: 16px;
 }
 
 .settings-card p {
   margin: 0;
   color: var(--text-soft);
+  font-size: 13px;
 }
 
 .switch {
   position: relative;
-  width: 58px;
-  height: 34px;
+  width: 52px;
+  height: 30px;
 }
 
 .switch input {
@@ -963,8 +1033,8 @@ textarea {
   position: absolute;
   top: 4px;
   left: 4px;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: white;
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
@@ -976,7 +1046,7 @@ textarea {
 }
 
 .switch input:checked + span::after {
-  transform: translateX(24px);
+  transform: translateX(22px);
 }
 
 .checkbox-chip {
@@ -997,20 +1067,20 @@ textarea {
 
 .reminder-stack {
   position: fixed;
-  right: 28px;
-  bottom: 28px;
+  right: 24px;
+  bottom: 24px;
   display: grid;
-  gap: 14px;
+  gap: 12px;
   z-index: 30;
 }
 
 .reminder-card {
-  width: 520px;
-  border-radius: 22px;
+  width: 448px;
+  border-radius: 24px;
   border: 1px solid rgba(15, 23, 42, 0.08);
   background: rgba(255, 255, 255, 0.93);
   box-shadow: 0 20px 60px rgba(91, 96, 110, 0.2);
-  padding: 18px 18px 16px;
+  padding: 16px 16px 14px;
   backdrop-filter: blur(20px);
 }
 
@@ -1036,9 +1106,9 @@ textarea {
 }
 
 .reminder-brand__dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
   display: grid;
   place-items: center;
   color: var(--danger);
@@ -1047,10 +1117,10 @@ textarea {
 }
 
 .reminder-card__body {
-  margin-top: 14px;
+  margin-top: 12px;
   display: grid;
-  grid-template-columns: 8px 1fr;
-  gap: 16px;
+  grid-template-columns: 6px 1fr;
+  gap: 14px;
 }
 
 .reminder-accent {
@@ -1059,36 +1129,36 @@ textarea {
 }
 
 .reminder-card h4 {
-  margin: 0 0 14px;
-  font-size: 42px;
-  line-height: 1.08;
+  margin: 0 0 10px;
+  font-size: 24px;
+  line-height: 1.2;
 }
 
 .reminder-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--text-soft);
-  margin-top: 10px;
-  font-size: 18px;
+  margin-top: 8px;
+  font-size: 13px;
 }
 
 .reminder-label {
   display: inline-flex;
   align-items: center;
-  height: 40px;
-  padding: 0 14px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 12px;
   background: rgba(235, 106, 91, 0.12);
   color: var(--danger);
-  margin-top: 14px;
-  font-size: 18px;
+  margin-top: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .reminder-actions {
-  margin-top: 18px;
-  gap: 14px;
+  margin-top: 14px;
+  gap: 10px;
 }
 
 .reminder-actions button {
@@ -1100,6 +1170,7 @@ textarea {
   display: grid;
   place-items: center;
   min-height: 260px;
+  font-size: 13px;
 }
 
 @media (max-width: 1480px) {
@@ -1107,7 +1178,7 @@ textarea {
     grid-template-columns: 260px minmax(0, 1fr);
   }
 
-  .week-view > .detail-panel {
+  .week-view--with-detail > .detail-panel {
     grid-column: span 2;
     width: 100%;
   }
