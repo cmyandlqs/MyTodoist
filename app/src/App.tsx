@@ -73,6 +73,7 @@ async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
   const label = `reminder-${log.id}`;
   const existing = await WebviewWindow.getByLabel(label);
   if (existing) {
+    await existing.show().catch(() => undefined);
     await existing.setFocus();
     return;
   }
@@ -93,8 +94,8 @@ async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
   new WebviewWindow(label, {
     url: `index.html?${params.toString()}`,
     title: "MyTodoist Reminder",
-    width: 560,
-    height: 420,
+    width: 452,
+    height: 318,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -385,6 +386,11 @@ function App() {
       setSelectedScheduleId(schedule.id);
     }
     setScheduleDraft(null);
+  }
+
+  function closeWeekDetail() {
+    setScheduleDraft(null);
+    setSelectedScheduleId(null);
   }
 
   async function handleAutostartToggle(enabled: boolean) {
@@ -803,12 +809,30 @@ function App() {
               <div className="week-grid-shell">
                 <div className="week-grid__header">
                   <div className="week-grid__timezone">GMT+8</div>
-                  {days.map((day) => (
-                    <div key={day} className={`week-grid__day ${day === today ? "is-today" : ""}`}>
-                      <span>{weekdayLabel(day)}</span>
-                      <strong>{day.slice(5).replace("-", "/")}</strong>
-                    </div>
-                  ))}
+                  {days.map((day) => {
+                    const dayAllDaySchedules = currentWeekSchedules.filter(
+                      (schedule) => schedule.date === day && schedule.allDay,
+                    );
+                    const firstAllDay = dayAllDaySchedules[0] ?? null;
+                    return (
+                      <div key={day} className={`week-grid__day ${day === today ? "is-today" : ""}`}>
+                        <span>{weekdayLabel(day)}</span>
+                        <strong>{day.slice(5).replace("-", "/")}</strong>
+                        {firstAllDay ? (
+                          <button
+                            className={`week-grid__all-day-pill week-grid__all-day-pill--${firstAllDay.color}`}
+                            onClick={() => {
+                              setSelectedScheduleId(firstAllDay.id);
+                              setScheduleDraft(null);
+                            }}
+                          >
+                            <span>{firstAllDay.title}</span>
+                            {dayAllDaySchedules.length > 1 ? <span>+{dayAllDaySchedules.length - 1}</span> : null}
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <div className="week-grid">
@@ -820,11 +844,16 @@ function App() {
 
                   <div className="week-grid__columns">
                     {days.map((day) => {
-                      const daySchedules = currentWeekSchedules.filter((schedule) => schedule.date === day);
+                      const daySchedules = currentWeekSchedules.filter(
+                        (schedule) => schedule.date === day && !schedule.allDay,
+                      );
                       return (
-                        <button
+                        <div
                           key={day}
                           className="week-grid__column"
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`${weekdayLabel(day)} ${day} 日程列，点击创建日程`}
                           onClick={() =>
                             setScheduleDraft({
                               title: "新日程",
@@ -835,6 +864,19 @@ function App() {
                               reminderRules: appData.settings.defaultReminderRules,
                             })
                           }
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setScheduleDraft({
+                                title: "新日程",
+                                date: day,
+                                startTime: "12:00",
+                                endTime: "13:00",
+                                color: "blue",
+                                reminderRules: appData.settings.defaultReminderRules,
+                              });
+                            }
+                          }}
                         >
                           {Array.from({ length: 16 }, (_, hourIndex) => (
                             <span key={hourIndex} className="week-grid__slot" />
@@ -850,7 +892,7 @@ function App() {
                               }}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                setSelectedScheduleId(schedule.id);
+                                setSelectedScheduleId((current) => (current === schedule.id ? null : schedule.id));
                                 setScheduleDraft(null);
                               }}
                             >
@@ -865,7 +907,7 @@ function App() {
                               <span>点击创建日程</span>
                             </div>
                           )}
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -877,7 +919,12 @@ function App() {
               <aside className="detail-panel">
                 {scheduleDraft ? (
                   <>
-                    <h3>{scheduleDraft.id ? "编辑日程" : "创建日程"}</h3>
+                    <div className="detail-panel__header">
+                      <h3>{scheduleDraft.id ? "编辑日程" : "创建日程"}</h3>
+                      <button className="icon-button" onClick={closeWeekDetail} aria-label="关闭日程详情">
+                        <Plus size={16} style={{ transform: "rotate(45deg)" }} />
+                      </button>
+                    </div>
                     <div className="detail-grid">
                       <div className="detail-item detail-item--column">
                         <span className="detail-label">标题</span>
@@ -944,7 +991,12 @@ function App() {
                   </>
                 ) : selectedSchedule ? (
                   <>
-                    <h3>{selectedSchedule.title}</h3>
+                    <div className="detail-panel__header">
+                      <h3>{selectedSchedule.title}</h3>
+                      <button className="icon-button" onClick={closeWeekDetail} aria-label="关闭日程详情">
+                        <Plus size={16} style={{ transform: "rotate(45deg)" }} />
+                      </button>
+                    </div>
                     <div className={`priority-badge priority-badge--${selectedSchedule.color}`}>{selectedSchedule.color === "red" ? "重要日程" : "普通日程"}</div>
                     <div className="detail-grid">
                       <div className="detail-item">
@@ -1208,7 +1260,7 @@ function ReminderPopupWindow() {
         scheduleId,
         date,
       });
-      void currentWindow.close();
+      void currentWindow.destroy();
     }, 5 * 60 * 1000);
     return () => window.clearTimeout(timer);
   }, [currentWindow, date, logId, scheduleId]);
@@ -1223,7 +1275,7 @@ function ReminderPopupWindow() {
       scheduleId,
       date,
     });
-    await currentWindow.close();
+    await currentWindow.destroy();
   }
 
   return (

@@ -37,20 +37,21 @@ html,
 body,
 #root {
   margin: 0;
-  min-height: 100%;
+  width: 100%;
+  height: 100%;
 }
 
 body {
-  background:
-    radial-gradient(circle at top, rgba(120, 144, 188, 0.12), transparent 40%),
-    radial-gradient(circle at right top, rgba(255, 255, 255, 0.86), transparent 34%),
-    var(--bg);
+  background: linear-gradient(180deg, #f6f3ee 0%, #f2efe9 100%);
   color: var(--text);
-  padding: 16px;
+  padding: 10px;
+  overflow: hidden;
 }
 
 body[data-popup="1"] {
   padding: 0;
+  overflow: visible;
+  background: transparent;
 }
 
 button,
@@ -93,13 +94,16 @@ textarea {
 
 .popup-shell {
   min-height: 100vh;
+  padding: 12px;
+  box-sizing: border-box;
   background: transparent;
 }
 
 .app-shell {
   display: grid;
   grid-template-columns: 232px 1fr;
-  min-height: calc(100vh - 32px);
+  width: 100%;
+  height: calc(100vh - 20px);
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-shell);
@@ -181,8 +185,10 @@ textarea {
 
 .main-shell {
   min-width: 0;
+  min-height: 0;
   padding: 18px;
   display: grid;
+  overflow: hidden;
 }
 
 .today-view {
@@ -262,6 +268,16 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.mini-calendar__actions {
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.mini-calendar__actions .icon-button {
+  width: 34px;
+  height: 34px;
 }
 
 .icon-button,
@@ -390,7 +406,7 @@ textarea {
 }
 
 .task-row--done .task-title {
-  color: #6fa37c;
+  color: #64826f;
 }
 
 .task-toggle {
@@ -415,8 +431,8 @@ textarea {
 }
 
 .task-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -477,7 +493,7 @@ textarea {
 }
 
 .detail-panel {
-  width: 352px;
+  width: 320px;
   background: rgba(255, 255, 255, 0.78);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -491,7 +507,7 @@ textarea {
 }
 
 .main-shell:has(.today-view) {
-  grid-template-columns: minmax(0, 1fr) 352px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: 18px;
 }
 
@@ -500,6 +516,18 @@ textarea {
   grid-template-columns: 28px 1fr;
   gap: 10px;
   align-items: center;
+}
+
+.detail-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail-panel__header h3 {
+  margin: 0;
+  font-size: 24px;
 }
 
 .detail-checkbox {
@@ -663,10 +691,11 @@ textarea {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
   gap: 18px;
+  min-height: 0;
 }
 
 .week-view--with-detail {
-  grid-template-columns: 224px minmax(0, 1fr) 304px;
+  grid-template-columns: 224px minmax(0, 1fr) 272px;
 }
 
 .planner-sidebar,
@@ -678,6 +707,7 @@ textarea {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.74);
   box-shadow: var(--shadow);
+  min-height: 0;
 }
 
 .planner-sidebar {
@@ -685,6 +715,8 @@ textarea {
   display: grid;
   align-content: start;
   gap: 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .mini-calendar__header,
@@ -693,9 +725,14 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   font-weight: 700;
   font-size: 13px;
+}
+
+.mini-calendar__header > span {
+  min-width: 0;
+  flex: 1;
 }
 
 .mini-calendar__weekdays,
@@ -762,6 +799,7 @@ textarea {
 .settings-view {
   padding: 18px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .planner-header {
@@ -779,13 +817,14 @@ textarea {
   border: 1px solid rgba(15, 23, 42, 0.06);
   border-radius: 24px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.85);
+  background: #ffffff;
 }
 
 .week-grid__header {
   display: grid;
   grid-template-columns: 50px repeat(7, 1fr);
   border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background: #ffffff;
 }
 
 .week-grid__timezone,
@@ -796,12 +835,15 @@ textarea {
 .week-grid__timezone {
   color: var(--text-soft);
   font-size: 11px;
+  background: #ffffff;
 }
 
 .week-grid__day {
   text-align: center;
   color: var(--text-soft);
   font-size: 11px;
+  background: #ffffff;
+  min-height: 66px;
 }
 
 .week-grid__day strong {
@@ -814,6 +856,49 @@ textarea {
 
 .week-grid__day.is-today strong {
   color: var(--primary);
+}
+
+.week-grid__all-day-pill {
+  margin-top: 6px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--text-soft);
+}
+
+.week-grid__all-day-pill span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.week-grid__all-day-pill--red {
+  color: var(--danger);
+  background: rgba(235, 106, 91, 0.12);
+  border-color: rgba(235, 106, 91, 0.16);
+}
+
+.week-grid__all-day-pill--blue {
+  color: var(--primary);
+  background: rgba(53, 117, 226, 0.12);
+  border-color: rgba(53, 117, 226, 0.16);
+}
+
+.week-grid__all-day-pill--green {
+  color: var(--success);
+  background: rgba(78, 166, 109, 0.12);
+  border-color: rgba(78, 166, 109, 0.16);
 }
 
 .week-grid {
@@ -843,10 +928,25 @@ textarea {
 
 .week-grid__column {
   position: relative;
+  padding: 0;
   border-left: 1px solid rgba(15, 23, 42, 0.06);
-  background:
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px) top/100% calc(100% / 16);
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+  background-position: top;
+  background-size: 100% calc(100% / 16);
+  outline: none;
   min-height: 820px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.week-grid__column:focus,
+.week-grid__column:focus-visible,
+.week-grid__column:active {
+  background-color: #ffffff;
+  box-shadow: none;
+  outline: none;
 }
 
 .week-grid__hint {
@@ -1086,9 +1186,10 @@ textarea {
 
 .reminder-card--window {
   width: 100%;
-  min-height: 100vh;
-  border-radius: 0;
-  box-shadow: none;
+  min-height: 0;
+  height: 100%;
+  border-radius: 22px;
+  box-shadow: 0 18px 50px rgba(91, 96, 110, 0.18);
 }
 
 .reminder-card__header,
@@ -1130,7 +1231,7 @@ textarea {
 
 .reminder-card h4 {
   margin: 0 0 10px;
-  font-size: 24px;
+  font-size: 18px;
   line-height: 1.2;
 }
 
@@ -1157,12 +1258,15 @@ textarea {
 }
 
 .reminder-actions {
-  margin-top: 14px;
+  margin-top: 12px;
   gap: 10px;
 }
 
 .reminder-actions button {
   flex: 1;
+  height: 42px;
+  border-radius: 14px;
+  font-size: 14px;
 }
 
 .empty-side {
@@ -1173,13 +1277,13 @@ textarea {
   font-size: 13px;
 }
 
-@media (max-width: 1480px) {
+@media (max-width: 1240px) {
   .week-view {
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: 1fr;
   }
 
   .week-view--with-detail > .detail-panel {
-    grid-column: span 2;
+    grid-column: auto;
     width: 100%;
   }
 
