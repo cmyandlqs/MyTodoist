@@ -399,6 +399,32 @@ function App() {
     setTimePopoverOpen(false);
   }, [selectedTaskId]);
 
+  // Close time popover when clicking outside
+  const timePopoverRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!timePopoverOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (timePopoverRef.current && !timePopoverRef.current.contains(e.target as Node)) {
+        setTimePopoverOpen(false);
+      }
+    };
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, [timePopoverOpen]);
+
+  // Close reminder popover when clicking outside
+  const reminderPopoverRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!reminderPopoverOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (reminderPopoverRef.current && !reminderPopoverRef.current.contains(e.target as Node)) {
+        setReminderPopoverOpen(false);
+      }
+    };
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, [reminderPopoverOpen]);
+
   useEffect(() => {
     const isVisibleInCurrentWeek = currentWeekSchedules.some((schedule) => schedule.id === selectedScheduleId);
     if (!isVisibleInCurrentWeek) {
@@ -767,7 +793,7 @@ function App() {
                       )}
                     </div>
                     {timePopoverOpen && (
-                      <div className="time-popover">
+                      <div className="time-popover" ref={timePopoverRef}>
                         <div className="time-popover__title">设置时间</div>
                         <div className="time-popover__quick">
                           {TIME_PICKER_OPTIONS.map((opt) => (
@@ -790,6 +816,7 @@ function App() {
                         <div className="time-popover__custom">
                           <input
                             className="time-popover__input"
+                            autoFocus
                             placeholder="输入时间，如 09:00 / 下午3点"
                             onKeyDown={(e) => {
                               if (e.key === "Enter") {
@@ -847,7 +874,7 @@ function App() {
                       )}
                     </div>
                     {reminderPopoverOpen && (
-                      <div className="reminder-popover">
+                      <div className="reminder-popover" ref={reminderPopoverRef}>
                         <div className="reminder-popover__title">添加提醒</div>
                         {REMINDER_OPTIONS.map((opt) => (
                           <button
