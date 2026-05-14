@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { WebviewWindow, getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
@@ -91,6 +91,19 @@ async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
     note: schedule.note ?? "",
   });
 
+  let x = 1280;
+  let y = 680;
+  try {
+    const mainWindow = await WebviewWindow.getByLabel("main");
+    if (mainWindow) {
+      const pos = await mainWindow.outerPosition();
+      x = pos.x + 80;
+      y = pos.y + 60;
+    }
+  } catch {
+    // fallback to default position
+  }
+
   new WebviewWindow(label, {
     url: `index.html?${params.toString()}`,
     title: "MyTodoist Reminder",
@@ -103,8 +116,8 @@ async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
     decorations: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    x: 1280,
-    y: 680,
+    x,
+    y,
   });
 }
 
@@ -131,6 +144,8 @@ function App() {
   const [monthAnchor, setMonthAnchor] = useState(todayKey());
   const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const appDataRef = useRef<AppData | null>(null);
+  appDataRef.current = appData;
 
   const today = todayKey();
 
@@ -148,12 +163,17 @@ function App() {
       await updateTrayState(normalized.reminderLogs.filter((log) => log.status === "pending").length);
     };
 
-    boot();
+    boot().catch((err) => {
+      console.error("Failed to boot app:", err);
+    });
+
+    let unlistenTray: (() => void) | undefined;
+    let unlistenReminder: (() => void) | undefined;
 
     listen<{ view: AppView }>("tray-open-view", (event) => {
       setActiveView(event.payload.view);
-    }).then((dispose) => {
-      unlisten = dispose;
+    }).then((fn) => {
+      unlistenTray = fn;
     });
 
     listen<{ logId: string; action: ReminderLog["status"]; scheduleId: string; date: string }>(
@@ -176,7 +196,14 @@ function App() {
           await showMainWindow("week").catch(() => undefined);
         }
       },
-    ).then(() => undefined);
+    ).then((fn) => {
+      unlistenReminder = fn;
+    });
+
+    unlisten = () => {
+      unlistenTray?.();
+      unlistenReminder?.();
+    };
 
     return () => {
       unlisten?.();
@@ -186,7 +213,7 @@ function App() {
   useEffect(() => {
     if (!hydrated || !appData) return;
     const timer = window.setTimeout(() => {
-      void saveAppData(appData);
+      void saveAppData(appDataRef.current!);
     }, 180);
     return () => window.clearTimeout(timer);
   }, [appData, hydrated]);
@@ -205,7 +232,9 @@ function App() {
     if (!appData) return;
 
     const runReminderTick = async () => {
-      const dueLogs = dueReminderLogs(appData, new Date());
+      const data = appDataRef.current;
+      if (!data) return;
+      const dueLogs = dueReminderLogs(data, new Date());
       if (!dueLogs.length) return;
 
       let permission = await isPermissionGranted().catch(() => false);
@@ -224,7 +253,7 @@ function App() {
 
       if (permission) {
         for (const log of dueLogs) {
-          const schedule = appData.schedules.find((item) => item.id === log.scheduleId);
+          const schedule = data.schedules.find((item) => item.id === log.scheduleId);
           if (!schedule) continue;
           void sendNotification({
             title: "MyTodoist",
@@ -258,9 +287,12 @@ function App() {
   const selectedSchedule = schedules.find((schedule) => schedule.id === selectedScheduleId) ?? null;
 
   useEffect(() => {
-    if (!selectedTaskId && currentTodayTasks[0]) {
-      setSelectedTaskId(currentTodayTasks[0].id);
+    if (!selectedTaskId) {
+      if (currentTodayTasks[0]) setSelectedTaskId(currentTodayTasks[0].id);
+      return;
     }
+    const stillExists = currentTodayTasks.some((t) => t.id === selectedTaskId);
+    if (!stillExists) setSelectedTaskId(currentTodayTasks[0]?.id ?? null);
   }, [currentTodayTasks, selectedTaskId]);
 
   useEffect(() => {

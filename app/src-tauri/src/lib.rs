@@ -6,6 +6,7 @@ use std::{
 
 use serde_json::Value;
 use tauri::{
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, State, WindowEvent,
@@ -92,6 +93,10 @@ fn show_main_window(app: &AppHandle, view: &str) {
     }
 }
 
+fn tray_icon_image() -> tauri::Result<Image<'static>> {
+    Ok(Image::new(include_bytes!("../icons/tray-32.rgba"), 32, 32).to_owned())
+}
+
 #[tauri::command]
 fn show_main_window_command(app: AppHandle, view: String) -> Result<(), String> {
     show_main_window(&app, &view);
@@ -108,7 +113,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<(TrayIcon<tauri::Wry>, MenuItem<
     let menu = Menu::with_items(app, &[&pending_item, &separator, &open_today, &open_week, &separator, &quit])?;
 
     let tray = TrayIconBuilder::<tauri::Wry>::with_id("main-tray")
-        .icon(app.default_window_icon().unwrap().clone())
+        .icon(tray_icon_image()?)
         .tooltip("MyTodoist")
         .menu(&menu)
         .show_menu_on_left_click(false)
