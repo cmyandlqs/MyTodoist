@@ -11,9 +11,11 @@ MyTodoist is a Windows desktop task and schedule management app built with Tauri
 ```bash
 cd app
 npm install          # Install dependencies
-npm run tauri dev   # Run development server
+npm run tauri dev   # Run development server (Vite on :1421, Rust on :1420)
 npm run tauri build # Build for production
 ```
+
+See `CHANGELOG.md` for full version history.
 
 ## Architecture
 
@@ -50,3 +52,4 @@ npm run tauri build # Build for production
 - **Schedule positioning** — `scheduleBlockTop` and `scheduleBlockHeight` use percentage-based positioning relative to a 16-hour visible grid (6:00–22:00)
 - **Tray behavior** — Main window hides on close (not quit) via `WindowEvent::CloseRequested` interception
 - **Reminder tick** — Runs on 60-second interval, checks if any schedule's remindAt time has passed, creates ReminderLog entries only once per schedule-hour combination
+- **Popover positioning** — Popovers (time picker, reminder picker) are rendered at App Shell level with `position: fixed`. Trigger click captures `getBoundingClientRect()` into `DOMRect | null` state; popover uses `left: rect.left, top: rect.bottom + 4`. Never render inside a scrollable container — that causes overflow clipping.
