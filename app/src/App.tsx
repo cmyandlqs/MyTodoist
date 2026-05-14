@@ -697,7 +697,7 @@ function App() {
         )}
 
         {activeView === "week" && (
-          <section className={`week-view ${scheduleDraft || selectedSchedule ? "week-view--with-detail" : ""}`}>
+          <section className="week-view">
             <aside className="planner-sidebar">
               <div className="mini-calendar">
                 <div className="mini-calendar__header">
@@ -934,9 +934,9 @@ function App() {
                           ))}
 
                           {daySchedules.length === 0 && (
-                            <div className="week-grid__hint">
-                              <Plus size={16} />
-                              <span>点击创建日程</span>
+                            <div className="week-grid__add-btn">
+                              <Plus size={12} />
+                              <span>创建</span>
                             </div>
                           )}
                         </div>
@@ -947,19 +947,20 @@ function App() {
               </div>
             </div>
 
-            {(scheduleDraft || selectedSchedule) && (
-              <aside className="detail-panel">
+            <div className={`week-drawer-overlay ${scheduleDraft || selectedSchedule ? "is-open" : ""}`}>
+              <div className="week-drawer-backdrop" onClick={closeWeekDetail} />
+              <div className={`week-drawer ${scheduleDraft || selectedSchedule ? "" : "is-closing"}`}>
                 {scheduleDraft ? (
                   <>
-                    <div className="detail-panel__header">
+                    <div className="week-drawer__header">
                       <h3>{scheduleDraft.id ? "编辑日程" : "创建日程"}</h3>
-                      <button className="icon-button" onClick={closeWeekDetail} aria-label="关闭日程详情">
+                      <button className="icon-button" onClick={closeWeekDetail} aria-label="关闭">
                         <Plus size={16} style={{ transform: "rotate(45deg)" }} />
                       </button>
                     </div>
-                    <div className="detail-grid">
+                    <div className="week-drawer__grid">
                       <div className="detail-item detail-item--column">
-                        <span className="detail-label">标题</span>
+                        <label className="detail-label">标题</label>
                         <input
                           value={scheduleDraft.title}
                           onChange={(event) =>
@@ -1013,60 +1014,61 @@ function App() {
                         />
                       </div>
                     </div>
-
-                    <div className="detail-actions">
+                    <div className="week-drawer__actions">
                       <button className="primary-action" onClick={saveScheduleDraft}>
-                        <Check size={16} /> 保存日程
+                        <Check size={15} /> 保存
                       </button>
-                      <button className="ghost-action" onClick={() => setScheduleDraft(null)}>取消</button>
+                      <button className="ghost-action" onClick={closeWeekDetail}>取消</button>
                     </div>
                   </>
                 ) : selectedSchedule ? (
                   <>
-                    <div className="detail-panel__header">
+                    <div className="week-drawer__header">
                       <h3>{selectedSchedule.title}</h3>
-                      <button className="icon-button" onClick={closeWeekDetail} aria-label="关闭日程详情">
+                      <button className="icon-button" onClick={closeWeekDetail} aria-label="关闭">
                         <Plus size={16} style={{ transform: "rotate(45deg)" }} />
                       </button>
                     </div>
-                    <div className={`priority-badge priority-badge--${selectedSchedule.color}`}>{selectedSchedule.color === "red" ? "重要日程" : "普通日程"}</div>
+                    <div className={`priority-badge priority-badge--${selectedSchedule.color}`}>
+                      {selectedSchedule.color === "red" ? "重要日程" : "普通日程"}
+                    </div>
                     <div className="detail-grid">
                       <div className="detail-item">
-                        <span className="detail-label"><Calendar size={16} />日期</span>
-                        <span>{selectedSchedule.date}</span>
+                        <span className="detail-label"><Calendar size={14} />日期</span>
+                        <span style={{ fontSize: 13, color: "var(--text-primary)" }}>{selectedSchedule.date}</span>
                       </div>
                       <div className="detail-item">
-                        <span className="detail-label"><Clock3 size={16} />时间</span>
-                        <span>{selectedSchedule.startTime} - {selectedSchedule.endTime}</span>
+                        <span className="detail-label"><Clock3 size={14} />时间</span>
+                        <span style={{ fontSize: 13, color: "var(--text-primary)" }}>{selectedSchedule.startTime} – {selectedSchedule.endTime}</span>
                       </div>
                       <div className="detail-item">
-                        <span className="detail-label"><Bell size={16} />提醒</span>
-                        <span>{selectedSchedule.reminderRules.join(" / ")} 小时前</span>
+                        <span className="detail-label"><Bell size={14} />提醒</span>
+                        <span style={{ fontSize: 13, color: "var(--text-primary)" }}>{selectedSchedule.reminderRules.join(" / ")} 小时前</span>
                       </div>
                       <div className="detail-item">
-                        <span className="detail-label"><MapPin size={16} />地点</span>
-                        <span>{selectedSchedule.location || "未设置"}</span>
+                        <span className="detail-label"><MapPin size={14} />地点</span>
+                        <span style={{ fontSize: 13, color: "var(--text-primary)" }}>{selectedSchedule.location || "未设置"}</span>
                       </div>
                     </div>
                     <div className="detail-note">
-                      <div className="detail-note__title"><FileText size={16} />备注</div>
+                      <div className="detail-note__title"><FileText size={14} />备注</div>
                       <textarea
                         value={selectedSchedule.note ?? ""}
                         onChange={(event) => updateSchedule(selectedSchedule.id, { note: event.currentTarget.value })}
                       />
                     </div>
-                    <div className="detail-actions">
+                    <div className="week-drawer__actions">
                       <button className="primary-action" onClick={() => setScheduleDraft(selectedSchedule)}>
-                        <SquarePen size={16} /> 编辑日程
+                        <SquarePen size={15} /> 编辑
                       </button>
                       <button className="danger-action" onClick={() => deleteSchedule(selectedSchedule.id)}>
-                        <Trash2 size={16} /> 删除日程
+                        <Trash2 size={15} /> 删除
                       </button>
                     </div>
                   </>
                 ) : null}
-              </aside>
-            )}
+              </div>
+            </div>
           </section>
         )}
 
