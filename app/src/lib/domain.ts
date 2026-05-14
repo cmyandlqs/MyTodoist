@@ -114,6 +114,7 @@ export function createTask(input: {
   note?: string;
   repeatRule?: TaskRepeatRule;
   isDailyRefresh?: boolean;
+  reminder?: number | null;
 }) {
   const now = new Date().toISOString();
   return {
@@ -128,6 +129,7 @@ export function createTask(input: {
     repeatAnchorDate: input.date,
     isDailyRefresh: input.isDailyRefresh ?? false,
     carryOverCount: 0,
+    reminder: input.reminder ?? null,
     createdAt: now,
     updatedAt: now,
   };

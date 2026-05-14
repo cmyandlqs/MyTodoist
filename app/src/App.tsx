@@ -69,6 +69,30 @@ function scheduleColorClass(color: Schedule["color"]) {
   return `schedule-card--${color}`;
 }
 
+const REMINDER_OPTIONS = [
+  { value: 0, label: "准时" },
+  { value: 10, label: "提前 10 分钟" },
+  { value: 30, label: "提前 30 分钟" },
+  { value: 60, label: "提前 1 小时" },
+  { value: 1440, label: "提前 1 天" },
+];
+
+function formatReminderLabel(minutes: number): string {
+  if (minutes < 60) return `提前 ${minutes} 分钟`;
+  if (minutes === 60) return "提前 1 小时";
+  return `提前 ${Math.round(minutes / 1440)} 天`;
+}
+
+const IMPORTANT_KEYWORDS = [
+  "会议", "面试", "考试", "答辩", "汇报", "预约", "截止", "DDL",
+  "deadline", "上课", "报名", "提交", "开会", "interview", "exam", "meeting",
+];
+
+function shouldSuggestReminder(title: string): boolean {
+  const lower = title.toLowerCase();
+  return IMPORTANT_KEYWORDS.some((kw) => lower.includes(kw.toLowerCase()));
+}
+
 async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
   const label = `reminder-${log.id}`;
   const existing = await WebviewWindow.getByLabel(label);
@@ -144,6 +168,8 @@ function App() {
   const [monthAnchor, setMonthAnchor] = useState(todayKey());
   const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [reminderPopoverOpen, setReminderPopoverOpen] = useState(false);
+  const [reminderDismissed, setReminderDismissed] = useState<Set<string>>(new Set());
   const appDataRef = useRef<AppData | null>(null);
   appDataRef.current = appData;
 
@@ -296,7 +322,10 @@ function App() {
   }, [currentTodayTasks, selectedTaskId]);
 
   useEffect(() => {
-    if (!selectedScheduleId) return;
+    setReminderPopoverOpen(false);
+  }, [selectedTaskId]);
+
+  useEffect(() => {
     const isVisibleInCurrentWeek = currentWeekSchedules.some((schedule) => schedule.id === selectedScheduleId);
     if (!isVisibleInCurrentWeek) {
       setSelectedScheduleId(null);
@@ -592,6 +621,12 @@ function App() {
                             </span>
                           )}
                           {carryLabel && <span className="task-tag task-tag--carry">{carryLabel}</span>}
+                          {task.reminder != null && (
+                            <span className="task-tag task-tag--reminder">
+                              <Bell size={10} />
+                              {formatReminderLabel(task.reminder)}
+                            </span>
+                          )}
                         </span>
                       </span>
                       <span className="task-meta">
@@ -657,10 +692,70 @@ function App() {
                         <option value="monthly">每月</option>
                       </select>
                     </div>
-                    <div className="detail-item">
+                    <div className="detail-item detail-item--reminder">
                       <span className="detail-label"><Bell size={16} />提醒</span>
-                      <span>提前 10 分钟</span>
+                      {selectedTask.reminder == null ? (
+                        <button className="reminder-none-btn" onClick={() => setReminderPopoverOpen(true)}>
+                          无
+                        </button>
+                      ) : (
+                        <span className="reminder-value">
+                          <button className="reminder-value__text" onClick={() => setReminderPopoverOpen(true)}>
+                            {formatReminderLabel(selectedTask.reminder)}
+                          </button>
+                          <button className="reminder-clear-btn" onClick={(e) => { e.stopPropagation(); updateTask(selectedTask.id, { reminder: null }); }} aria-label="清除提醒">
+                            ×
+                          </button>
+                        </span>
+                      )}
                     </div>
+                    {reminderPopoverOpen && (
+                      <div className="reminder-popover">
+                        <div className="reminder-popover__title">添加提醒</div>
+                        {REMINDER_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            className={`reminder-popover__option ${selectedTask.reminder === opt.value ? "is-active" : ""}`}
+                            onClick={() => {
+                              updateTask(selectedTask.id, { reminder: opt.value });
+                              setReminderPopoverOpen(false);
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                        {selectedTask.reminder != null && (
+                          <button
+                            className="reminder-popover__clear"
+                            onClick={() => {
+                              updateTask(selectedTask.id, { reminder: null });
+                              setReminderPopoverOpen(false);
+                            }}
+                          >
+                            清除提醒
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && shouldSuggestReminder(selectedTask.title) && (
+                      <div className="reminder-suggestion">
+                        <span className="reminder-suggestion__text">这看起来像重要事项，要添加提醒吗？</span>
+                        <div className="reminder-suggestion__btns">
+                          <button className="reminder-suggestion__btn" onClick={() => updateTask(selectedTask.id, { reminder: 10 })}>提前 10 分钟</button>
+                          <button className="reminder-suggestion__btn" onClick={() => updateTask(selectedTask.id, { reminder: 60 })}>提前 1 小时</button>
+                          <button className="reminder-suggestion__btn reminder-suggestion__btn--muted" onClick={() => { setReminderDismissed((prev) => new Set([...prev, selectedTask.id])); }}>不提醒</button>
+                        </div>
+                      </div>
+                    )}
+                    {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && (selectedTask.priority === "P1" || selectedTask.priority === "P2") && !shouldSuggestReminder(selectedTask.title) && (
+                      <div className="reminder-suggestion reminder-suggestion--muted">
+                        <span className="reminder-suggestion__text">重要任务可添加提醒</span>
+                        <div className="reminder-suggestion__btns">
+                          <button className="reminder-suggestion__btn" onClick={() => updateTask(selectedTask.id, { reminder: 10 })}>提前 10 分钟</button>
+                          <button className="reminder-suggestion__btn reminder-suggestion__btn--muted" onClick={() => { setReminderDismissed((prev) => new Set([...prev, selectedTask.id])); }}>不用</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="detail-note">
@@ -1203,8 +1298,8 @@ function App() {
 
               <div className="settings-row settings-row--column">
                 <div className="settings-row__text">
-                  <h3>默认提醒规则</h3>
-                  <p>当前默认：24 小时 / 6 小时 / 1 小时前提醒。</p>
+                  <h3>提醒策略</h3>
+                  <p>普通任务默认不提醒，仅在重要事项中推荐添加提醒。日程保留默认提醒规则。</p>
                 </div>
                 <div className="preset-row">
                   {[24, 6, 1].map((value) => (

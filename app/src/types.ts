@@ -22,6 +22,7 @@ export interface Task {
   repeatAnchorDate: string;
   isDailyRefresh: boolean;
   carryOverCount: number;
+  reminder: number | null;
   completedAt?: string;
   createdAt: string;
   updatedAt: string;
