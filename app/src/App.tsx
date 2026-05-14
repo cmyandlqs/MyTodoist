@@ -401,29 +401,64 @@ function App() {
 
   // Close time popover when clicking outside
   const timePopoverRef = useRef<HTMLDivElement>(null);
+  const [timePopoverAnchor, setTimePopoverAnchor] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (!timePopoverOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (timePopoverRef.current && !timePopoverRef.current.contains(e.target as Node)) {
-        setTimePopoverOpen(false);
-      }
-    };
-    document.addEventListener("click", handler);
-    return () => document.removeEventListener("click", handler);
-  }, [timePopoverOpen]);
+    if (!timePopoverOpen) {
+      setTimePopoverAnchor(null);
+      return;
+    }
+    // Small delay so the popover ref is registered before the outside listener fires
+    const timer = setTimeout(() => {
+      const handler = (e: MouseEvent) => {
+        if (
+          timePopoverRef.current &&
+          !timePopoverRef.current.contains(e.target as Node) &&
+          e.target !== timePopoverAnchor
+        ) {
+          setTimePopoverOpen(false);
+        }
+      };
+      document.addEventListener("mousedown", handler);
+      return () => document.removeEventListener("mousedown", handler);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [timePopoverOpen, timePopoverAnchor]);
 
   // Close reminder popover when clicking outside
   const reminderPopoverRef = useRef<HTMLDivElement>(null);
+  const [reminderPopoverAnchor, setReminderPopoverAnchor] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (!reminderPopoverOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (reminderPopoverRef.current && !reminderPopoverRef.current.contains(e.target as Node)) {
-        setReminderPopoverOpen(false);
-      }
-    };
-    document.addEventListener("click", handler);
-    return () => document.removeEventListener("click", handler);
-  }, [reminderPopoverOpen]);
+    if (!reminderPopoverOpen) {
+      setReminderPopoverAnchor(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const handler = (e: MouseEvent) => {
+        if (
+          reminderPopoverRef.current &&
+          !reminderPopoverRef.current.contains(e.target as Node) &&
+          e.target !== reminderPopoverAnchor
+        ) {
+          setReminderPopoverOpen(false);
+        }
+      };
+      document.addEventListener("mousedown", handler);
+      return () => document.removeEventListener("mousedown", handler);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [reminderPopoverOpen, reminderPopoverAnchor]);
+
+  function openTimePicker(e: React.MouseEvent<HTMLElement>) {
+    e.stopPropagation();
+    setTimePopoverAnchor(e.currentTarget as HTMLElement);
+    setTimePopoverOpen(true);
+  }
+
+  function openReminderPicker(e: React.MouseEvent<HTMLElement>) {
+    e.stopPropagation();
+    setReminderPopoverAnchor(e.currentTarget as HTMLElement);
+    setReminderPopoverOpen(true);
+  }
 
   useEffect(() => {
     const isVisibleInCurrentWeek = currentWeekSchedules.some((schedule) => schedule.id === selectedScheduleId);
@@ -775,12 +810,12 @@ function App() {
                     <div className="detail-item detail-item--time">
                       <span className="detail-label"><Clock3 size={16} />时间</span>
                       {selectedTask.time == null ? (
-                        <button className="time-none-btn" onClick={() => setTimePopoverOpen(true)}>
+                        <button type="button" className="time-none-btn" onClick={(e) => openTimePicker(e)}>
                           无
                         </button>
                       ) : (
                         <span className="time-value">
-                          <button className="time-value__text" onClick={() => setTimePopoverOpen(true)}>
+                          <button type="button" className="time-value__text" onClick={(e) => openTimePicker(e)}>
                             {selectedTask.time}
                           </button>
                           <button className="time-clear-btn" onClick={(e) => {
@@ -853,18 +888,19 @@ function App() {
                     <div className="detail-item detail-item--reminder">
                       <span className="detail-label"><Bell size={16} />提醒</span>
                       {selectedTask.reminder == null ? (
-                        <button className="reminder-none-btn" onClick={() => {
+                        <button type="button" className="reminder-none-btn" onClick={(e) => {
+                          e.stopPropagation();
                           if (selectedTask.time == null) {
-                            setTimePopoverOpen(true);
+                            openTimePicker(e);
                           } else {
-                            setReminderPopoverOpen(true);
+                            openReminderPicker(e);
                           }
                         }}>
                           无
                         </button>
                       ) : (
                         <span className="reminder-value">
-                          <button className="reminder-value__text" onClick={() => setReminderPopoverOpen(true)}>
+                          <button type="button" className="reminder-value__text" onClick={(e) => openReminderPicker(e)}>
                             {formatReminderLabel(selectedTask.reminder)}
                           </button>
                           <button className="reminder-clear-btn" onClick={(e) => { e.stopPropagation(); updateTask(selectedTask.id, { reminder: null }); }} aria-label="清除提醒">
@@ -924,7 +960,7 @@ function App() {
                       <div className="reminder-suggestion reminder-suggestion--muted">
                         <span className="reminder-suggestion__text">要添加提醒，请先设置时间</span>
                         <div className="reminder-suggestion__btns">
-                          <button className="reminder-suggestion__btn" onClick={() => setTimePopoverOpen(true)}>设置时间</button>
+                          <button type="button" className="reminder-suggestion__btn" onClick={(e) => { e.stopPropagation(); openTimePicker(e); }}>设置时间</button>
                           <button className="reminder-suggestion__btn reminder-suggestion__btn--muted" onClick={() => { setReminderDismissed((prev) => new Set([...prev, selectedTask.id])); }}>不用</button>
                         </div>
                       </div>
