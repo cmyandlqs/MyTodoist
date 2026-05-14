@@ -528,7 +528,7 @@ function App() {
               </header>
 
               <div className="quick-add">
-                <Plus size={18} />
+                <Plus size={18} className="quick-add__icon" />
                 <input
                   value={quickTaskTitle}
                   onChange={(event) => setQuickTaskTitle(event.currentTarget.value)}
@@ -1155,80 +1155,82 @@ function App() {
 
         {activeView === "settings" && (
           <section className="settings-view">
-            <div className="list-view__header">
+            <div className="settings-view__header">
               <h1>设置</h1>
-              <span>本地桌面应用</span>
+              <span className="settings-badge">本地桌面应用</span>
             </div>
 
-            <div className="settings-card">
-              <div>
-                <h3>开机自启</h3>
-                <p>登录 Windows 后自动启动 MyTodoist。</p>
+            <div className="settings-list">
+              <div className="settings-row">
+                <div className="settings-row__text">
+                  <h3>开机自启</h3>
+                  <p>登录 Windows 后自动启动 MyTodoist。</p>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={appData.settings.autostartEnabled}
+                    onChange={(event) => {
+                      void handleAutostartToggle(event.currentTarget.checked);
+                    }}
+                  />
+                  <span />
+                </label>
               </div>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={appData.settings.autostartEnabled}
-                  onChange={(event) => {
-                    void handleAutostartToggle(event.currentTarget.checked);
-                  }}
-                />
-                <span />
-              </label>
-            </div>
 
-            <div className="settings-card">
-              <div>
-                <h3>关闭窗口最小化到托盘</h3>
-                <p>关闭主窗口时保留后台提醒和托盘入口。</p>
+              <div className="settings-row">
+                <div className="settings-row__text">
+                  <h3>关闭窗口最小化到托盘</h3>
+                  <p>关闭主窗口时保留后台提醒和托盘入口。</p>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={appData.settings.closeToTray}
+                    onChange={(event) =>
+                      patchAppData((current) => ({
+                        ...current,
+                        settings: {
+                          ...current.settings,
+                          closeToTray: event.currentTarget.checked,
+                        },
+                      }))
+                    }
+                  />
+                  <span />
+                </label>
               </div>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={appData.settings.closeToTray}
-                  onChange={(event) =>
-                    patchAppData((current) => ({
-                      ...current,
-                      settings: {
-                        ...current.settings,
-                        closeToTray: event.currentTarget.checked,
-                      },
-                    }))
-                  }
-                />
-                <span />
-              </label>
-            </div>
 
-            <div className="settings-card settings-card--column">
-              <div>
-                <h3>默认提醒规则</h3>
-                <p>当前默认：24 小时 / 6 小时 / 1 小时前。</p>
-              </div>
-              <div className="preset-row">
-                {[24, 6, 1].map((value) => (
-                  <label key={value} className="checkbox-chip">
-                    <input
-                      type="checkbox"
-                      checked={appData.settings.defaultReminderRules.includes(value)}
-                      onChange={(event) => {
-                        patchAppData((current) => {
-                          const nextRules = event.currentTarget.checked
-                            ? [...current.settings.defaultReminderRules, value]
-                            : current.settings.defaultReminderRules.filter((item) => item !== value);
-                          return {
-                            ...current,
-                            settings: {
-                              ...current.settings,
-                              defaultReminderRules: nextRules.sort((a, b) => b - a),
-                            },
-                          };
-                        });
-                      }}
-                    />
-                    <span>{value === 24 ? "24 小时前" : `${value} 小时前`}</span>
-                  </label>
-                ))}
+              <div className="settings-row settings-row--column">
+                <div className="settings-row__text">
+                  <h3>默认提醒规则</h3>
+                  <p>当前默认：24 小时 / 6 小时 / 1 小时前提醒。</p>
+                </div>
+                <div className="preset-row">
+                  {[24, 6, 1].map((value) => (
+                    <label key={value} className="checkbox-chip">
+                      <input
+                        type="checkbox"
+                        checked={appData.settings.defaultReminderRules.includes(value)}
+                        onChange={(event) => {
+                          patchAppData((current) => {
+                            const nextRules = event.currentTarget.checked
+                              ? [...current.settings.defaultReminderRules, value]
+                              : current.settings.defaultReminderRules.filter((item) => item !== value);
+                            return {
+                              ...current,
+                              settings: {
+                                ...current.settings,
+                                defaultReminderRules: nextRules.sort((a, b) => b - a),
+                              },
+                            };
+                          });
+                        }}
+                      />
+                      <span>{value === 24 ? "24 小时前" : `${value} 小时前`}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
             </div>
           </section>
