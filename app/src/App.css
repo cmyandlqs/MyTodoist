@@ -1615,6 +1615,123 @@ textarea { min-height: 96px; resize: vertical; }
 }
 .reminder-clear-btn:hover { background: var(--danger-soft); color: var(--danger); }
 
+/* Time row in detail panel */
+.detail-item--time { position: relative; }
+
+.time-none-btn {
+  font-size: 13px;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: background 120ms, color 120ms;
+}
+.time-none-btn:hover { background: var(--bg-surface-muted); color: var(--text-primary); }
+
+.time-value { display: flex; align-items: center; gap: 4px; }
+
+.time-value__text {
+  font-size: 13px;
+  color: var(--text-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 5px;
+  transition: background 120ms;
+}
+.time-value__text:hover { background: var(--bg-surface-muted); }
+
+.time-clear-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+  flex-shrink: 0;
+}
+.time-clear-btn:hover { background: var(--danger-soft); color: var(--danger); }
+
+/* Time popover */
+.time-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 80px;
+  z-index: 50;
+  width: 220px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: fadeSlideIn 140ms var(--ease-out) both;
+}
+
+.time-popover__title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0 2px;
+}
+
+.time-popover__quick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.time-popover__option {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--text-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.time-popover__option:hover { background: var(--bg-surface-muted); }
+
+.time-popover__custom {
+  border-top: 1px solid var(--border-soft);
+  padding-top: 8px;
+}
+
+.time-popover__input {
+  font-size: 13px;
+  padding: 7px 10px;
+  height: auto;
+}
+
+/* Task tag -- time */
+.task-tag--time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  border-radius: 6px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 450;
+  color: var(--text-secondary);
+  background: rgba(15, 23, 42, 0.05);
+}
+
 /* Reminder popover */
 .reminder-popover {
   position: absolute;

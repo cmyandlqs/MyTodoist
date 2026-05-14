@@ -93,6 +93,78 @@ function shouldSuggestReminder(title: string): boolean {
   return IMPORTANT_KEYWORDS.some((kw) => lower.includes(kw.toLowerCase()));
 }
 
+function parseTimeInput(raw: string): string | null {
+  const s = raw.trim().toLowerCase();
+
+  // Strip "明早" / "明天" prefix (future: handle next-day)
+  const inner = s.replace(/^(明早|明天)/, "").trim();
+
+  // Pure HH or HH:MM
+  const plain = inner.match(/^(\d{1,2}):(\d{2})$/);
+  if (plain) {
+    const h = parseInt(plain[1], 10);
+    const m = parseInt(plain[2], 10);
+    if (h > 23 || m > 59) return null;
+    let hour = h;
+    if (s.includes("下午") || s.includes("晚上") || s.includes("午后")) {
+      if (hour < 12) hour += 12;
+    }
+    if (s.includes("中午") && hour < 12) {
+      hour = 12;
+    }
+    return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  // Just a number (hour only)
+  const hourOnly = inner.match(/^(\d{1,2})$/);
+  if (hourOnly) {
+    let h = parseInt(hourOnly[1], 10);
+    if (h > 23) return null;
+    if (s.includes("下午") || s.includes("晚上") || s.includes("午后")) {
+      if (h < 12) h += 12;
+    }
+    if (s.includes("中午") && h < 12) h = 12;
+    return `${String(h).padStart(2, "0")}:00`;
+  }
+
+  // "下午3点" / "晚上8点" patterns
+  const oopMatch = inner.match(/^下午(\d+)点(?::(\d+))?$/);
+  if (oopMatch) {
+    let h = parseInt(oopMatch[1], 10);
+    const m = oopMatch[2] ? parseInt(oopMatch[2], 10) : 0;
+    if (h < 12) h += 12;
+    if (h > 23 || m > 59) return null;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  const nightMatch = inner.match(/^晚上(\d+)点(?::(\d+))?$/);
+  if (nightMatch) {
+    let h = parseInt(nightMatch[1], 10);
+    const m = nightMatch[2] ? parseInt(nightMatch[2], 10) : 0;
+    if (h < 12) h += 12;
+    if (h > 23 || m > 59) return null;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  const noonMatch = inner.match(/^中午(\d+)点(?::(\d+))?$/);
+  if (noonMatch) {
+    const h = noonMatch[1] ? parseInt(noonMatch[1], 10) : 12;
+    const m = noonMatch[2] ? parseInt(noonMatch[2], 10) : 0;
+    if (h > 23 || m > 59) return null;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  return null;
+}
+
+const TIME_PICKER_OPTIONS = [
+  { label: "上午 9:00", value: "09:00" },
+  { label: "中午 12:00", value: "12:00" },
+  { label: "下午 18:00", value: "18:00" },
+  { label: "今晚 20:00", value: "20:00" },
+  { label: "明早 9:00", value: "nextday:09:00" },
+];
+
 async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
   const label = `reminder-${log.id}`;
   const existing = await WebviewWindow.getByLabel(label);
@@ -169,6 +241,7 @@ function App() {
   const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [reminderPopoverOpen, setReminderPopoverOpen] = useState(false);
+  const [timePopoverOpen, setTimePopoverOpen] = useState(false);
   const [reminderDismissed, setReminderDismissed] = useState<Set<string>>(new Set());
   const appDataRef = useRef<AppData | null>(null);
   appDataRef.current = appData;
@@ -323,6 +396,7 @@ function App() {
 
   useEffect(() => {
     setReminderPopoverOpen(false);
+    setTimePopoverOpen(false);
   }, [selectedTaskId]);
 
   useEffect(() => {
@@ -614,9 +688,15 @@ function App() {
                       <span className="task-main">
                         <span className="task-title">{task.title}</span>
                         <span className="task-tags">
+                          {task.time && (
+                            <span className="task-tag task-tag--time">
+                              <Clock3 size={10} />
+                              {task.time}
+                            </span>
+                          )}
                           {task.repeatRule !== "none" && (
                             <span className="task-tag task-tag--repeat">
-                              <Repeat2 size={12} />
+                              <Repeat2 size={10} />
                               {task.repeatRule === "daily" ? "每日" : task.repeatRule === "weekday" ? "工作日" : "重复"}
                             </span>
                           )}
@@ -632,7 +712,6 @@ function App() {
                       <span className="task-meta">
                         <span className="priority-dot" style={{ backgroundColor: taskPriorityColor(task.priority) }} />
                         <span>{task.priority}</span>
-                        {task.time ? <span className="task-time">{task.time}</span> : null}
                       </span>
                     </button>
                   );
@@ -667,13 +746,65 @@ function App() {
                       <span className="detail-label"><CheckCircle2 size={16} />状态</span>
                       <span className="status-pill">{selectedTask.status === "done" ? "已完成" : "进行中"}</span>
                     </div>
-                    <div className="detail-item">
+                    <div className="detail-item detail-item--time">
                       <span className="detail-label"><Clock3 size={16} />时间</span>
-                      <input
-                        value={selectedTask.time ?? ""}
-                        onChange={(event) => updateTask(selectedTask.id, { time: event.currentTarget.value || undefined })}
-                      />
+                      {selectedTask.time == null ? (
+                        <button className="time-none-btn" onClick={() => setTimePopoverOpen(true)}>
+                          无
+                        </button>
+                      ) : (
+                        <span className="time-value">
+                          <button className="time-value__text" onClick={() => setTimePopoverOpen(true)}>
+                            {selectedTask.time}
+                          </button>
+                          <button className="time-clear-btn" onClick={(e) => {
+                            e.stopPropagation();
+                            updateTask(selectedTask.id, { time: undefined, reminder: null });
+                          }} aria-label="清除时间">
+                            ×
+                          </button>
+                        </span>
+                      )}
                     </div>
+                    {timePopoverOpen && (
+                      <div className="time-popover">
+                        <div className="time-popover__title">设置时间</div>
+                        <div className="time-popover__quick">
+                          {TIME_PICKER_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              className="time-popover__option"
+                              onClick={() => {
+                                if (opt.value.startsWith("nextday:")) {
+                                  updateTask(selectedTask.id, { time: opt.value.replace("nextday:", "") });
+                                } else {
+                                  updateTask(selectedTask.id, { time: opt.value });
+                                }
+                                setTimePopoverOpen(false);
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="time-popover__custom">
+                          <input
+                            className="time-popover__input"
+                            placeholder="输入时间，如 09:00 / 下午3点"
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                const raw = (e.currentTarget as HTMLInputElement).value;
+                                const parsed = parseTimeInput(raw);
+                                if (parsed) {
+                                  updateTask(selectedTask.id, { time: parsed });
+                                  setTimePopoverOpen(false);
+                                }
+                              }
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                     <div className="detail-item">
                       <span className="detail-label"><Repeat2 size={16} />重复</span>
                       <select
@@ -695,7 +826,13 @@ function App() {
                     <div className="detail-item detail-item--reminder">
                       <span className="detail-label"><Bell size={16} />提醒</span>
                       {selectedTask.reminder == null ? (
-                        <button className="reminder-none-btn" onClick={() => setReminderPopoverOpen(true)}>
+                        <button className="reminder-none-btn" onClick={() => {
+                          if (selectedTask.time == null) {
+                            setTimePopoverOpen(true);
+                          } else {
+                            setReminderPopoverOpen(true);
+                          }
+                        }}>
                           无
                         </button>
                       ) : (
@@ -737,7 +874,7 @@ function App() {
                         )}
                       </div>
                     )}
-                    {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && shouldSuggestReminder(selectedTask.title) && (
+                    {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && shouldSuggestReminder(selectedTask.title) && selectedTask.time != null && (
                       <div className="reminder-suggestion">
                         <span className="reminder-suggestion__text">这看起来像重要事项，要添加提醒吗？</span>
                         <div className="reminder-suggestion__btns">
@@ -747,11 +884,20 @@ function App() {
                         </div>
                       </div>
                     )}
-                    {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && (selectedTask.priority === "P1" || selectedTask.priority === "P2") && !shouldSuggestReminder(selectedTask.title) && (
+                    {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && (selectedTask.priority === "P1" || selectedTask.priority === "P2") && !shouldSuggestReminder(selectedTask.title) && selectedTask.time != null && (
                       <div className="reminder-suggestion reminder-suggestion--muted">
                         <span className="reminder-suggestion__text">重要任务可添加提醒</span>
                         <div className="reminder-suggestion__btns">
                           <button className="reminder-suggestion__btn" onClick={() => updateTask(selectedTask.id, { reminder: 10 })}>提前 10 分钟</button>
+                          <button className="reminder-suggestion__btn reminder-suggestion__btn--muted" onClick={() => { setReminderDismissed((prev) => new Set([...prev, selectedTask.id])); }}>不用</button>
+                        </div>
+                      </div>
+                    )}
+                    {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && (shouldSuggestReminder(selectedTask.title) || selectedTask.priority === "P1" || selectedTask.priority === "P2") && selectedTask.time == null && (
+                      <div className="reminder-suggestion reminder-suggestion--muted">
+                        <span className="reminder-suggestion__text">要添加提醒，请先设置时间</span>
+                        <div className="reminder-suggestion__btns">
+                          <button className="reminder-suggestion__btn" onClick={() => setTimePopoverOpen(true)}>设置时间</button>
                           <button className="reminder-suggestion__btn reminder-suggestion__btn--muted" onClick={() => { setReminderDismissed((prev) => new Set([...prev, selectedTask.id])); }}>不用</button>
                         </div>
                       </div>
