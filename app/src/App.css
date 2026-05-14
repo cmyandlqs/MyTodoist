@@ -1663,9 +1663,7 @@ textarea { min-height: 96px; resize: vertical; }
 
 /* Time popover */
 .time-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 80px;
+  position: fixed;
   z-index: 50;
   width: 220px;
   background: var(--bg-surface);
@@ -1735,9 +1733,7 @@ textarea { min-height: 96px; resize: vertical; }
 
 /* Reminder popover */
 .reminder-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 80px;
+  position: fixed;
   z-index: 50;
   width: 200px;
   background: var(--bg-surface);

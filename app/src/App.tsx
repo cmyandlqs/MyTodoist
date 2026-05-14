@@ -401,19 +401,18 @@ function App() {
 
   // Close time popover when clicking outside
   const timePopoverRef = useRef<HTMLDivElement>(null);
-  const [timePopoverAnchor, setTimePopoverAnchor] = useState<HTMLElement | null>(null);
+  const [timePopoverRect, setTimePopoverRect] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!timePopoverOpen) {
-      setTimePopoverAnchor(null);
+      setTimePopoverRect(null);
       return;
     }
-    // Small delay so the popover ref is registered before the outside listener fires
     const timer = setTimeout(() => {
       const handler = (e: MouseEvent) => {
+        const target = e.target as Node;
         if (
-          timePopoverRef.current &&
-          !timePopoverRef.current.contains(e.target as Node) &&
-          e.target !== timePopoverAnchor
+          timePopoverRef.current && !timePopoverRef.current.contains(target) &&
+          target !== document.querySelector(".time-btn-trigger")
         ) {
           setTimePopoverOpen(false);
         }
@@ -422,22 +421,22 @@ function App() {
       return () => document.removeEventListener("mousedown", handler);
     }, 0);
     return () => clearTimeout(timer);
-  }, [timePopoverOpen, timePopoverAnchor]);
+  }, [timePopoverOpen]);
 
   // Close reminder popover when clicking outside
   const reminderPopoverRef = useRef<HTMLDivElement>(null);
-  const [reminderPopoverAnchor, setReminderPopoverAnchor] = useState<HTMLElement | null>(null);
+  const [reminderPopoverRect, setReminderPopoverRect] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!reminderPopoverOpen) {
-      setReminderPopoverAnchor(null);
+      setReminderPopoverRect(null);
       return;
     }
     const timer = setTimeout(() => {
       const handler = (e: MouseEvent) => {
+        const target = e.target as Node;
         if (
-          reminderPopoverRef.current &&
-          !reminderPopoverRef.current.contains(e.target as Node) &&
-          e.target !== reminderPopoverAnchor
+          reminderPopoverRef.current && !reminderPopoverRef.current.contains(target) &&
+          target !== document.querySelector(".reminder-btn-trigger")
         ) {
           setReminderPopoverOpen(false);
         }
@@ -446,17 +445,17 @@ function App() {
       return () => document.removeEventListener("mousedown", handler);
     }, 0);
     return () => clearTimeout(timer);
-  }, [reminderPopoverOpen, reminderPopoverAnchor]);
+  }, [reminderPopoverOpen]);
 
   function openTimePicker(e: React.MouseEvent<HTMLElement>) {
     e.stopPropagation();
-    setTimePopoverAnchor(e.currentTarget as HTMLElement);
+    setTimePopoverRect(e.currentTarget.getBoundingClientRect());
     setTimePopoverOpen(true);
   }
 
   function openReminderPicker(e: React.MouseEvent<HTMLElement>) {
     e.stopPropagation();
-    setReminderPopoverAnchor(e.currentTarget as HTMLElement);
+    setReminderPopoverRect(e.currentTarget.getBoundingClientRect());
     setReminderPopoverOpen(true);
   }
 
@@ -827,46 +826,6 @@ function App() {
                         </span>
                       )}
                     </div>
-                    {timePopoverOpen && (
-                      <div className="time-popover" ref={timePopoverRef}>
-                        <div className="time-popover__title">设置时间</div>
-                        <div className="time-popover__quick">
-                          {TIME_PICKER_OPTIONS.map((opt) => (
-                            <button
-                              key={opt.value}
-                              className="time-popover__option"
-                              onClick={() => {
-                                if (opt.value.startsWith("nextday:")) {
-                                  updateTask(selectedTask.id, { time: opt.value.replace("nextday:", "") });
-                                } else {
-                                  updateTask(selectedTask.id, { time: opt.value });
-                                }
-                                setTimePopoverOpen(false);
-                              }}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="time-popover__custom">
-                          <input
-                            className="time-popover__input"
-                            autoFocus
-                            placeholder="输入时间，如 09:00 / 下午3点"
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                const raw = (e.currentTarget as HTMLInputElement).value;
-                                const parsed = parseTimeInput(raw);
-                                if (parsed) {
-                                  updateTask(selectedTask.id, { time: parsed });
-                                  setTimePopoverOpen(false);
-                                }
-                              }
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )}
                     <div className="detail-item">
                       <span className="detail-label"><Repeat2 size={16} />重复</span>
                       <select
@@ -909,34 +868,6 @@ function App() {
                         </span>
                       )}
                     </div>
-                    {reminderPopoverOpen && (
-                      <div className="reminder-popover" ref={reminderPopoverRef}>
-                        <div className="reminder-popover__title">添加提醒</div>
-                        {REMINDER_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.value}
-                            className={`reminder-popover__option ${selectedTask.reminder === opt.value ? "is-active" : ""}`}
-                            onClick={() => {
-                              updateTask(selectedTask.id, { reminder: opt.value });
-                              setReminderPopoverOpen(false);
-                            }}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                        {selectedTask.reminder != null && (
-                          <button
-                            className="reminder-popover__clear"
-                            onClick={() => {
-                              updateTask(selectedTask.id, { reminder: null });
-                              setReminderPopoverOpen(false);
-                            }}
-                          >
-                            清除提醒
-                          </button>
-                        )}
-                      </div>
-                    )}
                     {selectedTask.reminder == null && !reminderDismissed.has(selectedTask.id) && shouldSuggestReminder(selectedTask.title) && selectedTask.time != null && (
                       <div className="reminder-suggestion">
                         <span className="reminder-suggestion__text">这看起来像重要事项，要添加提醒吗？</span>
@@ -1575,6 +1506,92 @@ function App() {
           );
         })}
       </div>
+
+      {timePopoverOpen && timePopoverRect && (
+        <div
+          className="time-popover"
+          ref={timePopoverRef}
+          style={{
+            position: "fixed",
+            left: timePopoverRect.left,
+            top: timePopoverRect.bottom + 4,
+          }}
+        >
+          <div className="time-popover__title">设置时间</div>
+          <div className="time-popover__quick">
+            {TIME_PICKER_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                className="time-popover__option"
+                onClick={() => {
+                  if (opt.value.startsWith("nextday:")) {
+                    updateTask(selectedTask.id, { time: opt.value.replace("nextday:", "") });
+                  } else {
+                    updateTask(selectedTask.id, { time: opt.value });
+                  }
+                  setTimePopoverOpen(false);
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="time-popover__custom">
+            <input
+              className="time-popover__input"
+              autoFocus
+              placeholder="输入时间，如 09:00 / 下午3点"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  const raw = (e.currentTarget as HTMLInputElement).value;
+                  const parsed = parseTimeInput(raw);
+                  if (parsed) {
+                    updateTask(selectedTask.id, { time: parsed });
+                    setTimePopoverOpen(false);
+                  }
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {reminderPopoverOpen && reminderPopoverRect && (
+        <div
+          className="reminder-popover"
+          ref={reminderPopoverRef}
+          style={{
+            position: "fixed",
+            left: reminderPopoverRect.left,
+            top: reminderPopoverRect.bottom + 4,
+          }}
+        >
+          <div className="reminder-popover__title">添加提醒</div>
+          {REMINDER_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              className={`reminder-popover__option ${selectedTask.reminder === opt.value ? "is-active" : ""}`}
+              onClick={() => {
+                updateTask(selectedTask.id, { reminder: opt.value });
+                setReminderPopoverOpen(false);
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+          {selectedTask.reminder != null && (
+            <button
+              className="reminder-popover__clear"
+              onClick={() => {
+                updateTask(selectedTask.id, { reminder: null });
+                setReminderPopoverOpen(false);
+              }}
+            >
+              清除提醒
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
