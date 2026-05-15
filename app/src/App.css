@@ -1894,3 +1894,75 @@ textarea { min-height: 96px; resize: vertical; }
   }
   .detail-panel { width: 100%; }
 }
+
+/* ─── Debug Panel (development only) ─────────────────────────────── */
+.debug-panel {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 320px;
+  max-height: 400px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.9);
+  color: #0f0;
+  font-family: monospace;
+  font-size: 11px;
+  padding: 12px;
+  border-radius: 8px;
+  z-index: 99999;
+  pointer-events: auto;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.debug-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #333;
+  margin-bottom: 8px;
+}
+
+.debug-panel__header button {
+  background: #333;
+  color: #fff;
+  border: 1px solid #555;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.debug-panel__header button:hover {
+  background: #444;
+}
+
+.debug-panel__content > div {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+
+.debug-panel__content strong {
+  color: #0ff;
+}
+
+.debug-panel__actions {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #333;
+}
+
+.debug-panel__actions button {
+  width: 100%;
+  background: #333;
+  color: #fff;
+  border: 1px solid #555;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.debug-panel__actions button:hover {
+  background: #444;
+}

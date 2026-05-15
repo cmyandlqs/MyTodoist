@@ -217,6 +217,9 @@ async function openReminderPopup(schedule: Schedule, log: ReminderLog) {
   });
 }
 
+// Debug mode - enables console logs and debug panel
+const DEBUG_MODAL = import.meta.env.DEV;
+
 function App() {
   const popupMode = new URLSearchParams(window.location.search).get("popup") === "1";
   useEffect(() => {
@@ -566,21 +569,42 @@ function App() {
   function saveScheduleDraft() {
     if (!scheduleDraft?.title.trim() || !scheduleDraft.date || !scheduleDraft.startTime || !scheduleDraft.endTime) return;
 
+    if (DEBUG_MODAL) {
+      console.group("[EventCreate] saveScheduleDraft called");
+      console.log("scheduleDraft:", scheduleDraft);
+      console.trace("saveScheduleDraft stack");
+      console.groupEnd();
+    }
+
     if (scheduleDraft.id) {
+      // Updating existing schedule
+      if (DEBUG_MODAL) console.log("[EventCreate] Updating existing schedule:", scheduleDraft.id);
       updateSchedule(scheduleDraft.id, scheduleDraft);
       setSelectedScheduleId(scheduleDraft.id);
     } else {
+      // Creating new schedule
+      if (DEBUG_MODAL) console.log("[EventCreate] Creating new schedule");
       const schedule = createSchedule({
         ...scheduleDraft,
         reminderRules: scheduleDraft.reminderRules ?? appData?.settings.defaultReminderRules ?? [24, 6, 1],
       });
+      if (DEBUG_MODAL) {
+        console.log("[EventCreate] New schedule created:", schedule);
+        console.log("[EventCreate] Calling patchAppData to add schedule");
+      }
       patchAppData((current) => ({
         ...current,
         schedules: [...current.schedules, schedule],
       }));
+      if (DEBUG_MODAL) console.log("[EventCreate] Setting selectedScheduleId to:", schedule.id);
       setSelectedScheduleId(schedule.id);
+      if (DEBUG_MODAL) console.log("[EventCreate] Calling setScheduleDraft(null) to close drawer");
     }
     setScheduleDraft(null);
+    if (DEBUG_MODAL) {
+      console.log("[EventCreate] saveScheduleDraft completed");
+      console.groupEnd();
+    }
   }
 
   function closeWeekDetail() {
@@ -1592,6 +1616,38 @@ function App() {
           )}
         </div>
       )}
+
+      {/* Debug Panel - only visible in development mode */}
+      {DEBUG_MODAL && (
+        <div className="debug-panel">
+          <div className="debug-panel__header">
+            <strong>🐛 Debug Panel</strong>
+            <button type="button" onClick={() => console.clear()}>Clear Console</button>
+          </div>
+          <div className="debug-panel__content">
+            <div><strong>Active View:</strong> {activeView}</div>
+            <div><strong>Selected Task ID:</strong> {selectedTaskId ?? "null"}</div>
+            <div><strong>Selected Schedule ID:</strong> {selectedScheduleId ?? "null"}</div>
+            <div><strong>Schedule Draft:</strong> {scheduleDraft ? JSON.stringify(scheduleDraft) : "null"}</div>
+            <div><strong>Total Schedules:</strong> {schedules.length}</div>
+            <div><strong>Total Tasks:</strong> {tasks.length}</div>
+            <div><strong>Pending Reminders:</strong> {pendingReminders.length}</div>
+            <div><strong>Reminder Popover Open:</strong> {String(reminderPopoverOpen)}</div>
+            <div><strong>Time Popover Open:</strong> {String(timePopoverOpen)}</div>
+            <div className="debug-panel__actions">
+              <button type="button" onClick={() => {
+                console.log("=== Current App State ===");
+                console.log("appData:", appData);
+                console.log("selectedTask:", selectedTask);
+                console.log("selectedSchedule:", selectedSchedule);
+                console.log("scheduleDraft:", scheduleDraft);
+                console.log("schedules:", schedules);
+                console.log("pendingReminders:", pendingReminders);
+              }}>Log State to Console</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1609,8 +1665,25 @@ function ReminderPopupWindow() {
   const note = params.get("note") ?? "";
   const currentWindow = getCurrentWebviewWindow();
 
+  // Log popup window mount
+  useEffect(() => {
+    console.group("[ReminderPopupWindow] Component mounted");
+    console.log("logId:", logId);
+    console.log("scheduleId:", scheduleId);
+    console.log("date:", date);
+    console.log("title:", title);
+    console.log("reminderLabel:", reminderLabel);
+    console.log("startTime:", startTime);
+    console.log("endTime:", endTime);
+    console.log("location:", location);
+    console.log("note:", note);
+    console.trace("ReminderPopupWindow mount stack");
+    console.groupEnd();
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      console.log("[ReminderPopupWindow] Auto-dismiss timeout reached");
       void emit("reminder-action", {
         logId,
         action: "dismissed",
@@ -1625,7 +1698,7 @@ function ReminderPopupWindow() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        console.log("Esc pressed, closing popup");
+        console.log("[ReminderPopupWindow] Esc pressed, closing popup");
         void handleClose("dismissed");
       }
     };
@@ -1634,21 +1707,30 @@ function ReminderPopupWindow() {
   }, []);
 
   async function handleClose(action: ReminderLog["status"]) {
-    console.log("handleClose called with action:", action);
+    console.group("[ReminderPopupWindow] handleClose called");
+    console.log("action:", action);
+    console.log("logId:", logId);
+    console.log("scheduleId:", scheduleId);
+    console.trace("handleClose stack");
+    console.groupEnd();
+
     try {
       if (action === "opened") {
+        console.log("[ReminderPopupWindow] Showing main window with week view");
         await showMainWindow("week").catch(() => undefined);
       }
+      console.log("[ReminderPopupWindow] Emitting reminder-action event");
       await emit("reminder-action", {
         logId,
         action,
         scheduleId,
         date,
       });
+      console.log("[ReminderPopupWindow] Destroying popup window");
       await currentWindow.destroy();
-      console.log("Popup closed successfully");
+      console.log("[ReminderPopupWindow] Popup closed successfully");
     } catch (error) {
-      console.error("Error closing popup:", error);
+      console.error("[ReminderPopupWindow] Error closing popup:", error);
     }
   }
 
@@ -1660,7 +1742,16 @@ function ReminderPopupWindow() {
             <div className="reminder-brand__dot">✓</div>
             <span>MyTodoist</span>
           </div>
-          <button type="button" className="icon-button" onClick={() => void handleClose("dismissed")} aria-label="关闭">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={(e) => {
+              console.log("[ReminderPopupWindow] X button clicked", e);
+              e.stopPropagation();
+              void handleClose("dismissed");
+            }}
+            aria-label="关闭"
+          >
             <Plus size={16} style={{ transform: "rotate(45deg)" }} />
           </button>
         </div>
@@ -1676,8 +1767,28 @@ function ReminderPopupWindow() {
           </div>
         </div>
         <div className="reminder-actions">
-          <button type="button" className="dark-action" onClick={() => void handleClose("opened")}>查看详情</button>
-          <button type="button" className="ghost-action" onClick={() => void handleClose("dismissed")}>关闭</button>
+          <button
+            type="button"
+            className="dark-action"
+            onClick={(e) => {
+              console.log("[ReminderPopupWindow] View detail button clicked", e);
+              e.stopPropagation();
+              void handleClose("opened");
+            }}
+          >
+            查看详情
+          </button>
+          <button
+            type="button"
+            className="ghost-action"
+            onClick={(e) => {
+              console.log("[ReminderPopupWindow] Close button clicked", e);
+              e.stopPropagation();
+              void handleClose("dismissed");
+            }}
+          >
+            关闭
+          </button>
         </div>
       </div>
     </div>
