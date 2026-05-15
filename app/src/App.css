@@ -59,7 +59,7 @@ body[data-popup="1"] {
 button {
   border: 0;
   background: none;
-  cursor: pointer;
+  cursor: move;
   color: inherit;
   font-family: inherit;
 }
@@ -396,7 +396,7 @@ textarea { min-height: 96px; resize: vertical; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
@@ -577,7 +577,7 @@ textarea { min-height: 96px; resize: vertical; }
   position: absolute;
   inset: 0;
   opacity: 0;
-  cursor: pointer;
+  cursor: move;
 }
 
 .detail-checkbox span {
@@ -779,7 +779,7 @@ textarea { min-height: 96px; resize: vertical; }
   font-size: 11px;
   display: grid;
   place-items: center;
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms ease, color 120ms ease;
   color: var(--text-primary);
 }
@@ -1026,7 +1026,7 @@ textarea { min-height: 96px; resize: vertical; }
   background-image: linear-gradient(to bottom, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
   background-size: 100% calc(100% / 16);
   outline: none;
-  cursor: pointer;
+  cursor: move;
   min-height: 680px;
   transition: background-color 140ms ease;
 }
@@ -1069,7 +1069,7 @@ textarea { min-height: 96px; resize: vertical; }
   overflow: hidden;
   background: rgba(252, 250, 246, 0.97);
   min-height: 36px;
-  cursor: pointer;
+  cursor: move;
   transition: box-shadow 140ms ease, border-color 140ms ease;
   z-index: 1;
 }
@@ -1222,7 +1222,7 @@ textarea { min-height: 96px; resize: vertical; }
   gap: 4px;
   background: var(--bg-surface);
   min-height: 100px;
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms ease;
 }
 
@@ -1292,7 +1292,7 @@ textarea { min-height: 96px; resize: vertical; }
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-top: 20px;
   gap: 12px;
 }
 
@@ -1380,7 +1380,7 @@ textarea { min-height: 96px; resize: vertical; }
   position: absolute;
   inset: 0;
   opacity: 0;
-  cursor: pointer;
+  cursor: move;
 }
 
 .switch span {
@@ -1422,7 +1422,7 @@ textarea { min-height: 96px; resize: vertical; }
   position: absolute;
   inset: 0;
   opacity: 0;
-  cursor: pointer;
+  cursor: move;
   height: 28px;
 }
 
@@ -1451,8 +1451,8 @@ textarea { min-height: 96px; resize: vertical; }
 /* ─── Reminder stack ─────────────────────────────────── */
 .reminder-stack {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  left: 20px;
+  top: 20px;
   display: grid;
   gap: 10px;
   z-index: 30;
@@ -1577,7 +1577,7 @@ textarea { min-height: 96px; resize: vertical; }
   color: var(--text-muted);
   background: none;
   border: none;
-  cursor: pointer;
+  cursor: move;
   padding: 2px 6px;
   border-radius: 6px;
   transition: background 120ms, color 120ms;
@@ -1591,7 +1591,7 @@ textarea { min-height: 96px; resize: vertical; }
   color: var(--text-primary);
   background: none;
   border: none;
-  cursor: pointer;
+  cursor: move;
   padding: 2px 4px;
   border-radius: 5px;
   transition: background 120ms;
@@ -1609,7 +1609,7 @@ textarea { min-height: 96px; resize: vertical; }
   line-height: 1;
   display: grid;
   place-items: center;
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms, color 120ms;
   flex-shrink: 0;
 }
@@ -1623,7 +1623,7 @@ textarea { min-height: 96px; resize: vertical; }
   color: var(--text-muted);
   background: none;
   border: none;
-  cursor: pointer;
+  cursor: move;
   padding: 2px 6px;
   border-radius: 6px;
   transition: background 120ms, color 120ms;
@@ -1637,7 +1637,7 @@ textarea { min-height: 96px; resize: vertical; }
   color: var(--text-primary);
   background: none;
   border: none;
-  cursor: pointer;
+  cursor: move;
   padding: 2px 4px;
   border-radius: 5px;
   transition: background 120ms;
@@ -1655,7 +1655,7 @@ textarea { min-height: 96px; resize: vertical; }
   line-height: 1;
   display: grid;
   place-items: center;
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms, color 120ms;
   flex-shrink: 0;
 }
@@ -1701,7 +1701,7 @@ textarea { min-height: 96px; resize: vertical; }
   color: var(--text-primary);
   background: none;
   border: none;
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms;
 }
 .time-popover__option:hover { background: var(--bg-surface-muted); }
@@ -1767,7 +1767,7 @@ textarea { min-height: 96px; resize: vertical; }
   color: var(--text-primary);
   background: none;
   border: none;
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms;
 }
 .reminder-popover__option:hover { background: var(--bg-surface-muted); }
@@ -1784,7 +1784,7 @@ textarea { min-height: 96px; resize: vertical; }
   background: none;
   border: none;
   border-top: 1px solid var(--border-soft);
-  cursor: pointer;
+  cursor: move;
   margin-top: 3px;
   transition: background 120ms, color 120ms;
 }
@@ -1824,7 +1824,7 @@ textarea { min-height: 96px; resize: vertical; }
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid rgba(91, 107, 138, 0.14);
-  cursor: pointer;
+  cursor: move;
   transition: background 120ms;
 }
 .reminder-suggestion__btn:hover { background: rgba(91, 107, 138, 0.16); }
@@ -1898,10 +1898,10 @@ textarea { min-height: 96px; resize: vertical; }
 /* ─── Debug Panel (development only) ─────────────────────────────── */
 .debug-panel {
   position: fixed;
-  bottom: 20px;
-  right: 20px;
-  width: 320px;
-  max-height: 400px;
+  top: 20px;
+  left: 20px;
+  width: 280px;
+  max-height: 300px;
   overflow-y: auto;
   background: rgba(0, 0, 0, 0.9);
   color: #0f0;
@@ -1929,7 +1929,7 @@ textarea { min-height: 96px; resize: vertical; }
   border: 1px solid #555;
   padding: 2px 8px;
   border-radius: 4px;
-  cursor: pointer;
+  cursor: move;
   font-size: 10px;
 }
 
@@ -1959,10 +1959,30 @@ textarea { min-height: 96px; resize: vertical; }
   border: 1px solid #555;
   padding: 6px 12px;
   border-radius: 4px;
-  cursor: pointer;
+  cursor: move;
   font-size: 11px;
 }
 
 .debug-panel__actions button:hover {
   background: #444;
+}
+
+.debug-panel__header {
+  cursor: move;
+  user-select: none;
+}
+
+.debug-panel__buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.debug-panel__buttons button {
+  background: #333;
+  color: #fff;
+  border: 1px solid #555;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 10px;
 }

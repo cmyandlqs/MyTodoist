@@ -249,6 +249,11 @@ function App() {
   const appDataRef = useRef<AppData | null>(null);
   appDataRef.current = appData;
 
+  // Debug panel state
+  const [debugPanelMinimized, setDebugPanelMinimized] = useState(true);
+  const [debugPanelPosition, setDebugPanelPosition] = useState({ x: 20, y: 20 });
+  const debugPanelRef = useRef<HTMLDivElement>(null);
+
   const today = todayKey();
 
   useEffect(() => {
@@ -1619,33 +1624,61 @@ function App() {
 
       {/* Debug Panel - only visible in development mode */}
       {DEBUG_MODAL && (
-        <div className="debug-panel">
-          <div className="debug-panel__header">
-            <strong>🐛 Debug Panel</strong>
-            <button type="button" onClick={() => console.clear()}>Clear Console</button>
-          </div>
-          <div className="debug-panel__content">
-            <div><strong>Active View:</strong> {activeView}</div>
-            <div><strong>Selected Task ID:</strong> {selectedTaskId ?? "null"}</div>
-            <div><strong>Selected Schedule ID:</strong> {selectedScheduleId ?? "null"}</div>
-            <div><strong>Schedule Draft:</strong> {scheduleDraft ? JSON.stringify(scheduleDraft) : "null"}</div>
-            <div><strong>Total Schedules:</strong> {schedules.length}</div>
-            <div><strong>Total Tasks:</strong> {tasks.length}</div>
-            <div><strong>Pending Reminders:</strong> {pendingReminders.length}</div>
-            <div><strong>Reminder Popover Open:</strong> {String(reminderPopoverOpen)}</div>
-            <div><strong>Time Popover Open:</strong> {String(timePopoverOpen)}</div>
-            <div className="debug-panel__actions">
-              <button type="button" onClick={() => {
-                console.log("=== Current App State ===");
-                console.log("appData:", appData);
-                console.log("selectedTask:", selectedTask);
-                console.log("selectedSchedule:", selectedSchedule);
-                console.log("scheduleDraft:", scheduleDraft);
-                console.log("schedules:", schedules);
-                console.log("pendingReminders:", pendingReminders);
-              }}>Log State to Console</button>
+        <div
+          ref={debugPanelRef}
+          className="debug-panel"
+          style={{
+            left: `${debugPanelPosition.x}px`,
+            top: `${debugPanelPosition.y}px`,
+          }}
+        >
+          <div
+            className="debug-panel__header"
+            onMouseDown={(e) => {
+              const startX = e.clientX - debugPanelPosition.x;
+              const startY = e.clientY - debugPanelPosition.y;
+              const handleMouseMove = (moveEvent: MouseEvent) => {
+                setDebugPanelPosition({
+                  x: moveEvent.clientX - startX,
+                  y: moveEvent.clientY - startY,
+                });
+              };
+              const handleMouseUp = () => {
+                document.removeEventListener("mousemove", handleMouseMove);
+                document.removeEventListener("mouseup", handleMouseUp);
+              };
+              document.addEventListener("mousemove", handleMouseMove);
+              document.addEventListener("mouseup", handleMouseUp);
+            }}
+          >
+            <strong>🐛 Debug</strong>
+            <div className="debug-panel__buttons">
+              <button type="button" onClick={() => setDebugPanelMinimized(!debugPanelMinimized)}>
+                {debugPanelMinimized ? "+" : "−"}
+              </button>
+              <button type="button" onClick={() => console.clear()}>Clear</button>
             </div>
           </div>
+          {!debugPanelMinimized && (
+            <div className="debug-panel__content">
+              <div><strong>Active View:</strong> {activeView}</div>
+              <div><strong>Selected Task ID:</strong> {selectedTaskId ?? "null"}</div>
+              <div><strong>Selected Schedule ID:</strong> {selectedScheduleId ?? "null"}</div>
+              <div><strong>Schedule Draft:</strong> {scheduleDraft ? "yes" : "null"}</div>
+              <div><strong>Total Schedules:</strong> {schedules.length}</div>
+              <div><strong>Pending Reminders:</strong> {pendingReminders.length}</div>
+              <div className="debug-panel__actions">
+                <button type="button" onClick={() => {
+                  console.log("=== Current App State ===");
+                  console.log("appData:", appData);
+                  console.log("selectedSchedule:", selectedSchedule);
+                  console.log("scheduleDraft:", scheduleDraft);
+                  console.log("schedules:", schedules);
+                  console.log("pendingReminders:", pendingReminders);
+                }}>Log State</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
