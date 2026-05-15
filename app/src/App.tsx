@@ -1622,17 +1622,34 @@ function ReminderPopupWindow() {
     return () => window.clearTimeout(timer);
   }, [currentWindow, date, logId, scheduleId]);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        console.log("Esc pressed, closing popup");
+        void handleClose("dismissed");
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   async function handleClose(action: ReminderLog["status"]) {
-    if (action === "opened") {
-      await showMainWindow("week").catch(() => undefined);
+    console.log("handleClose called with action:", action);
+    try {
+      if (action === "opened") {
+        await showMainWindow("week").catch(() => undefined);
+      }
+      await emit("reminder-action", {
+        logId,
+        action,
+        scheduleId,
+        date,
+      });
+      await currentWindow.destroy();
+      console.log("Popup closed successfully");
+    } catch (error) {
+      console.error("Error closing popup:", error);
     }
-    await emit("reminder-action", {
-      logId,
-      action,
-      scheduleId,
-      date,
-    });
-    await currentWindow.destroy();
   }
 
   return (
@@ -1643,7 +1660,7 @@ function ReminderPopupWindow() {
             <div className="reminder-brand__dot">✓</div>
             <span>MyTodoist</span>
           </div>
-          <button className="icon-button" onClick={() => void handleClose("dismissed")}>
+          <button type="button" className="icon-button" onClick={() => void handleClose("dismissed")} aria-label="关闭">
             <Plus size={16} style={{ transform: "rotate(45deg)" }} />
           </button>
         </div>
@@ -1659,8 +1676,8 @@ function ReminderPopupWindow() {
           </div>
         </div>
         <div className="reminder-actions">
-          <button className="dark-action" onClick={() => void handleClose("opened")}>查看详情</button>
-          <button className="ghost-action" onClick={() => void handleClose("dismissed")}>关闭</button>
+          <button type="button" className="dark-action" onClick={() => void handleClose("opened")}>查看详情</button>
+          <button type="button" className="ghost-action" onClick={() => void handleClose("dismissed")}>关闭</button>
         </div>
       </div>
     </div>
