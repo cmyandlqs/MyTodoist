@@ -25,6 +25,18 @@ impl Default for TrayState {
     }
 }
 
+struct WindowBehaviorState {
+    close_to_tray: Mutex<bool>,
+}
+
+impl Default for WindowBehaviorState {
+    fn default() -> Self {
+        Self {
+            close_to_tray: Mutex::new(true),
+        }
+    }
+}
+
 fn data_file_path(app: &AppHandle) -> Result<PathBuf, String> {
     let app_dir = app
         .path()
@@ -32,6 +44,29 @@ fn data_file_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| format!("failed to resolve app data directory: {error}"))?;
     fs::create_dir_all(&app_dir).map_err(|error| format!("failed to create app data directory: {error}"))?;
     Ok(app_dir.join("mytodoist-data.json"))
+}
+
+fn load_close_to_tray_setting(app: &AppHandle) -> bool {
+    let path = match data_file_path(app) {
+        Ok(path) => path,
+        Err(_) => return true,
+    };
+
+    let content = match fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(_) => return true,
+    };
+
+    let payload = match serde_json::from_str::<Value>(&content) {
+        Ok(payload) => payload,
+        Err(_) => return true,
+    };
+
+    payload
+        .get("settings")
+        .and_then(|settings| settings.get("closeToTray"))
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
 }
 
 #[tauri::command]
@@ -103,6 +138,19 @@ fn show_main_window_command(app: AppHandle, view: String) -> Result<(), String> 
     Ok(())
 }
 
+#[tauri::command]
+fn set_close_to_tray_enabled(
+    state: State<'_, WindowBehaviorState>,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut close_to_tray = state
+        .close_to_tray
+        .lock()
+        .map_err(|_| "failed to lock window behavior state".to_string())?;
+    *close_to_tray = enabled;
+    Ok(())
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<(TrayIcon<tauri::Wry>, MenuItem<tauri::Wry>)> {
     let pending_item = MenuItem::with_id(app, "pending_count", "未处理提醒：0", false, None::<&str>)?;
     let open_today = MenuItem::with_id(app, "open_today", "打开今天视图", true, None::<&str>)?;
@@ -144,6 +192,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<(TrayIcon<tauri::Wry>, MenuItem<
 pub fn run() {
     tauri::Builder::default()
         .manage(TrayState::default())
+        .manage(WindowBehaviorState::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
@@ -154,14 +203,27 @@ pub fn run() {
             let (tray, pending_item) = build_tray(app.handle())?;
             let tray_state = app.state::<TrayState>();
             *tray_state.pending_item.lock().unwrap() = Some(pending_item);
+            let window_behavior_state = app.state::<WindowBehaviorState>();
+            *window_behavior_state.close_to_tray.lock().unwrap() = load_close_to_tray_setting(app.handle());
             let _ = tray;
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
-                    api.prevent_close();
-                    let _ = window.hide();
+                    let close_to_tray = window
+                        .state::<WindowBehaviorState>()
+                        .close_to_tray
+                        .lock()
+                        .map(|value| *value)
+                        .unwrap_or(true);
+
+                    if close_to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        window.app_handle().exit(0);
+                    }
                 }
             }
         })
@@ -169,7 +231,8 @@ pub fn run() {
             load_app_data,
             save_app_data,
             update_tray_state,
-            show_main_window_command
+            show_main_window_command,
+            set_close_to_tray_enabled
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

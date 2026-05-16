@@ -21,6 +21,11 @@ export function addDays(dateKey: string, days: number) {
   return toDateKey(date);
 }
 
+export function addMonths(dateKey: string, months: number) {
+  const date = fromDateKey(dateKey);
+  return toDateKey(new Date(date.getFullYear(), date.getMonth() + months, 1));
+}
+
 export function diffInDays(fromKey: string, toKey: string) {
   const from = fromDateKey(fromKey);
   const to = fromDateKey(toKey);
@@ -92,9 +97,9 @@ export function combineDateTime(dateKey: string, time: string) {
 
 export function relativeReminderLabel(hoursBefore: number) {
   if (hoursBefore >= 24) {
-    return `${hoursBefore / 24}天后开始`;
+    return `提前 ${hoursBefore / 24} 天`;
   }
-  return `${hoursBefore}小时后开始`;
+  return `提前 ${hoursBefore} 小时`;
 }
 
 export function monthGrid(anchorDateKey: string) {

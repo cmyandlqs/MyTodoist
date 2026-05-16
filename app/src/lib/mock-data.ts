@@ -1,6 +1,20 @@
 import { AppData } from "../types";
 import { addDays, todayKey } from "./date";
 
+export function createEmptyAppData(now = new Date()): AppData {
+  return {
+    tasks: [],
+    schedules: [],
+    reminderLogs: [],
+    settings: {
+      closeToTray: true,
+      defaultReminderRules: [24, 6, 1],
+      autostartEnabled: false,
+    },
+    lastRoutineRun: todayKey(now),
+  };
+}
+
 export function createMockData(now = new Date()): AppData {
   const today = todayKey(now);
   const tomorrow = addDays(today, 1);
@@ -8,6 +22,7 @@ export function createMockData(now = new Date()): AppData {
   const weekStart = addDays(today, -new Date(today).getDay());
 
   return {
+    ...createEmptyAppData(now),
     tasks: [
       {
         id: "task-1",
@@ -308,12 +323,5 @@ export function createMockData(now = new Date()): AppData {
         updatedAt: `${today}T08:00:00`,
       },
     ],
-    reminderLogs: [],
-    settings: {
-      closeToTray: true,
-      defaultReminderRules: [24, 6, 1],
-      autostartEnabled: false,
-    },
-    lastRoutineRun: today,
   };
 }

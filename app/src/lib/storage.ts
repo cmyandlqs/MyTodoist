@@ -16,3 +16,7 @@ export async function updateTrayState(pendingCount: number) {
 export async function showMainWindow(view: string) {
   return invoke("show_main_window_command", { view });
 }
+
+export async function setCloseToTrayEnabled(enabled: boolean) {
+  return invoke("set_close_to_tray_enabled", { enabled });
+}

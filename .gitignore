@@ -11,5 +11,6 @@ app/src-tauri/target/
 app/src-tauri/gen/schemas/
 
 # Editor and OS
+.claude/
 .DS_Store
 Thumbs.db

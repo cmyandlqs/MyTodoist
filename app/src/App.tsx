@@ -12,9 +12,7 @@ import {
   ChevronRight,
   Circle,
   Clock3,
-  Ellipsis,
   FileText,
-  Filter,
   MapPin,
   Plus,
   Repeat2,
@@ -25,6 +23,7 @@ import {
 import { AppData, AppView, ReminderLog, Schedule, Task, TaskPriority, TaskRepeatRule } from "./types";
 import {
   addDays,
+  addMonths,
   formatFullDate,
   formatMonthLabel,
   formatWeekRange,
@@ -47,8 +46,8 @@ import {
   todayTasks,
   weekSchedules,
 } from "./lib/domain";
-import { createMockData } from "./lib/mock-data";
-import { loadAppData, saveAppData, showMainWindow, updateTrayState } from "./lib/storage";
+import { createEmptyAppData, createMockData } from "./lib/mock-data";
+import { loadAppData, saveAppData, setCloseToTrayEnabled, showMainWindow, updateTrayState } from "./lib/storage";
 
 type TaskFilter = "all" | "high" | "daily";
 
@@ -81,6 +80,11 @@ function formatReminderLabel(minutes: number): string {
   if (minutes < 60) return `提前 ${minutes} 分钟`;
   if (minutes === 60) return "提前 1 小时";
   return `提前 ${Math.round(minutes / 1440)} 天`;
+}
+
+function formatScheduleReminderLabel(hours: number): string {
+  if (hours >= 24) return `提前 ${hours / 24} 天`;
+  return `提前 ${hours} 小时`;
 }
 
 const IMPORTANT_KEYWORDS = [
@@ -247,6 +251,7 @@ function App() {
   const [timePopoverOpen, setTimePopoverOpen] = useState(false);
   const [reminderDismissed, setReminderDismissed] = useState<Set<string>>(new Set());
   const appDataRef = useRef<AppData | null>(null);
+  const lastReminderCheckRef = useRef<Date | null>(null);
   appDataRef.current = appData;
 
   // Debug panel state
@@ -259,10 +264,12 @@ function App() {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     const boot = async () => {
-      const loaded = (await loadAppData()) ?? createMockData();
-      const normalized = normalizeAppData(loaded);
+      const loaded = await loadAppData();
+      const initialData = loaded ?? (import.meta.env.DEV ? createMockData() : createEmptyAppData());
+      const normalized = normalizeAppData(initialData);
       const autostartState = await isEnabled().catch(() => false);
       normalized.settings.autostartEnabled = autostartState;
+      lastReminderCheckRef.current = new Date();
       setAppData(normalized);
       setWeekAnchor(todayKey());
       setMonthAnchor(todayKey());
@@ -341,7 +348,10 @@ function App() {
     const runReminderTick = async () => {
       const data = appDataRef.current;
       if (!data) return;
-      const dueLogs = dueReminderLogs(data, new Date());
+      const now = new Date();
+      const previousCheck = lastReminderCheckRef.current ?? now;
+      lastReminderCheckRef.current = now;
+      const dueLogs = dueReminderLogs(data, previousCheck, now);
       if (!dueLogs.length) return;
 
       let permission = await isPermissionGranted().catch(() => false);
@@ -465,6 +475,18 @@ function App() {
     e.stopPropagation();
     setReminderPopoverRect(e.currentTarget.getBoundingClientRect());
     setReminderPopoverOpen(true);
+  }
+
+  function applyQuickTimeOption(task: Task, value: string) {
+    if (value.startsWith("nextday:")) {
+      updateTask(task.id, {
+        displayDate: addDays(task.displayDate, 1),
+        time: value.replace("nextday:", ""),
+      });
+      return;
+    }
+
+    updateTask(task.id, { time: value });
   }
 
   useEffect(() => {
@@ -632,6 +654,21 @@ function App() {
     }));
   }
 
+  async function handleCloseToTrayToggle(enabled: boolean) {
+    try {
+      await setCloseToTrayEnabled(enabled);
+      patchAppData((current) => ({
+        ...current,
+        settings: {
+          ...current.settings,
+          closeToTray: enabled,
+        },
+      }));
+    } catch (error) {
+      console.error("Failed to update close-to-tray setting:", error);
+    }
+  }
+
   function dismissReminder(logId: string, status: ReminderLog["status"]) {
     patchAppData((current) => ({
       ...current,
@@ -697,7 +734,7 @@ function App() {
           <>
             <section className="today-view">
               <header className="today-header">
-                <div>
+                <div className="today-header__left">
                   <h1>今天</h1>
                   <div className="today-header__date">{formatFullDate(today)}</div>
                   <div className="progress-meta">
@@ -706,15 +743,6 @@ function App() {
                   </div>
                   <div className="progress-bar">
                     <span style={{ width: `${completionRate}%` }} />
-                  </div>
-                </div>
-                <div className="today-header__actions">
-                  <button className="icon-button">
-                    <Ellipsis size={18} />
-                  </button>
-                  <div className="filter-pill">
-                    <Filter size={16} />
-                    <span>视图选项</span>
                   </div>
                 </div>
               </header>
@@ -1182,6 +1210,9 @@ function App() {
                             <div
                               key={schedule.id}
                               className={`schedule-card ${scheduleColorClass(schedule.color)}`}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`${schedule.title}，${schedule.startTime} 到 ${schedule.endTime}`}
                               style={{
                                 top: `${scheduleBlockTop(schedule.startTime)}%`,
                                 height: `${scheduleBlockHeight(schedule.startTime, schedule.endTime)}%`,
@@ -1190,6 +1221,14 @@ function App() {
                                 event.stopPropagation();
                                 setSelectedScheduleId((current) => (current === schedule.id ? null : schedule.id));
                                 setScheduleDraft(null);
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  setSelectedScheduleId((current) => (current === schedule.id ? null : schedule.id));
+                                  setScheduleDraft(null);
+                                }
                               }}
                             >
                               <div className="schedule-card__time">{schedule.startTime} - {schedule.endTime}</div>
@@ -1307,7 +1346,9 @@ function App() {
                       </div>
                       <div className="detail-item">
                         <span className="detail-label"><Bell size={14} />提醒</span>
-                        <span style={{ fontSize: 13, color: "var(--text-primary)" }}>{selectedSchedule.reminderRules.join(" / ")} 小时前</span>
+                        <span style={{ fontSize: 13, color: "var(--text-primary)" }}>
+                          {selectedSchedule.reminderRules.map((rule) => formatScheduleReminderLabel(rule)).join(" / ")}
+                        </span>
                       </div>
                       <div className="detail-item">
                         <span className="detail-label"><MapPin size={14} />地点</span>
@@ -1340,11 +1381,11 @@ function App() {
           <section className="month-view">
             <header className="planner-header">
               <div className="planner-header__nav">
-                <button className="icon-button" onClick={() => setMonthAnchor(addDays(monthAnchor, -31))}>
+                <button className="icon-button" onClick={() => setMonthAnchor(addMonths(monthAnchor, -1))}>
                   <ChevronLeft size={16} />
                 </button>
                 <h2>{formatMonthLabel(monthAnchor)}</h2>
-                <button className="icon-button" onClick={() => setMonthAnchor(addDays(monthAnchor, 31))}>
+                <button className="icon-button" onClick={() => setMonthAnchor(addMonths(monthAnchor, 1))}>
                   <ChevronRight size={16} />
                 </button>
               </div>
@@ -1451,15 +1492,9 @@ function App() {
                   <input
                     type="checkbox"
                     checked={appData.settings.closeToTray}
-                    onChange={(event) =>
-                      patchAppData((current) => ({
-                        ...current,
-                        settings: {
-                          ...current.settings,
-                          closeToTray: event.currentTarget.checked,
-                        },
-                      }))
-                    }
+                    onChange={(event) => {
+                      void handleCloseToTrayToggle(event.currentTarget.checked);
+                    }}
                   />
                   <span />
                 </label>
@@ -1553,11 +1588,7 @@ function App() {
                 key={opt.value}
                 className="time-popover__option"
                 onClick={() => {
-                  if (opt.value.startsWith("nextday:")) {
-                    updateTask(selectedTask.id, { time: opt.value.replace("nextday:", "") });
-                  } else {
-                    updateTask(selectedTask.id, { time: opt.value });
-                  }
+                  applyQuickTimeOption(selectedTask, opt.value);
                   setTimePopoverOpen(false);
                 }}
               >

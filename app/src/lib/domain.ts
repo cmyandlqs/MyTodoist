@@ -153,12 +153,12 @@ export function createSchedule(input: Partial<Schedule> & Pick<Schedule, "title"
   };
 }
 
-export function dueReminderLogs(data: AppData, now = new Date()) {
+export function dueReminderLogs(data: AppData, from: Date, to = new Date()) {
   const due: ReminderLog[] = [];
   for (const schedule of data.schedules) {
     for (const reminderHours of schedule.reminderRules) {
       const remindAt = new Date(combineDateTime(schedule.date, schedule.startTime).getTime() - reminderHours * 60 * 60 * 1000);
-      if (remindAt.getTime() > now.getTime()) continue;
+      if (remindAt.getTime() <= from.getTime() || remindAt.getTime() > to.getTime()) continue;
 
       const reminderId = `${schedule.id}-${schedule.date}-${reminderHours}`;
       const existing = data.reminderLogs.find((log) => log.id === reminderId);
