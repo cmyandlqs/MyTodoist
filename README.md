@@ -11,6 +11,12 @@ MyTodoist is a personal productivity tool for Windows. It focuses on two core ob
 
 The app is designed for low-friction daily use: open fast, stay in the tray, store data locally, and keep reminders visible without turning into a heavyweight collaboration product.
 
+## Platform Support
+
+- **Currently supported:** Windows
+- **Current installer formats:** `.exe` and `.msi`
+- **Not supported yet:** macOS, Linux, mobile, web
+
 ## Features
 
 - Today view for daily task execution
